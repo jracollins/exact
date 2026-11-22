@@ -120,7 +120,19 @@ impl Em<'_> {
         render(self)?;
         let built = std::mem::replace(&mut self.out, saved);
         let templates = std::mem::replace(&mut self.mount_templates, outer);
-        let (declarations, view) = templates.render(built, self.next_local_element.is_some(), "$v");
+        let (plan, uses) = (self.plan, &self.uses);
+        let root = |name: &str| root_name(plan, uses, name);
+        let hoist = super::templates::Hoist {
+            table: &mut self.hoisted,
+            root: &root,
+        };
+        let enclosing = self.next_local_element.is_some();
+        let (mut declarations, view) =
+            templates.render_hoisting(built, enclosing, "$v", Some(hoist));
+        // The root scope declares what the scopes within it share.
+        if depth == 1 {
+            declarations.insert_str(0, &self.hoisted.take());
+        }
         if declarations.is_empty() {
             self.out.push_str(&view);
         } else {
@@ -128,4 +140,25 @@ impl Em<'_> {
         }
         Ok(())
     }
+}
+
+/// Whether `name` is bound wherever the root scope's declarations are seen:
+/// the runtime's imports, module constants, and the root's state, actions,
+/// resources, mutations and derives.
+fn root_name(plan: &exact_plan::Plan, uses: &code::Uses, name: &str) -> bool {
+    if uses.names.contains(name) || uses.budget.contains(name) || uses.consts.contains_key(name) {
+        return true;
+    }
+    let numbered = |prefix: &str| {
+        name.strip_prefix(prefix)
+            .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|n| n.parse::<usize>().ok())
+    };
+    if ["s_", "a_", "r_", "m_"]
+        .iter()
+        .any(|p| numbered(p).is_some())
+    {
+        return true;
+    }
+    numbered("d_").is_some_and(|i| plan.derives.get(i).is_some_and(|d| d.owner.is_none()))
 }

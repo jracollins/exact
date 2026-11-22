@@ -139,6 +139,8 @@ struct Em<'a> {
     uses: Uses,
     out: String,
     mount_templates: templates::Templates,
+    /// Shared mounts the root scope declares for the scopes within it.
+    hoisted: templates::Hoisted,
     next_local_element: Option<u32>,
     repeated_nodes: Vec<sites::MountShape>,
     classes: Vec<String>,
@@ -261,6 +263,7 @@ pub fn emit(plan: &Plan, site_attrs: bool, dev_reload: bool) -> Result<Output, S
         uses: Uses::default(),
         out: String::new(),
         mount_templates: Default::default(),
+        hoisted: Default::default(),
         next_local_element: None,
         repeated_nodes: sites::repeated_nodes(plan, &sites),
         classes: Vec::new(),

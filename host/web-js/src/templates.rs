@@ -1,5 +1,7 @@
 //! Shared JavaScript expressions and mount functions. A call supplies the
 //! operands that differ between uses of the same body in one lexical scope.
+//! A mount function that reads nothing its scope binds is declared once, at
+//! the root of the view, for every scope that shares it (`Hoisted`).
 use std::{collections::HashMap, fmt::Write as _, rc::Rc};
 
 #[derive(Clone, Hash, Eq, PartialEq)]
@@ -296,6 +298,66 @@ impl Templates {
     }
 
     pub fn render(self, view: String, enclosing: bool, prefix: &str) -> (String, String) {
+        self.render_hoisting(view, enclosing, prefix, None)
+    }
+
+    /// The function shared body `i` is declared as, taking its captures as `env`.
+    fn function(&self, i: usize, names: &[Option<String>], enclosing: bool, env: &str) -> String {
+        let render = Render {
+            templates: self,
+            names,
+            enclosing,
+        };
+        let t = &self.bodies[i];
+        let mut params = Vec::new();
+        if t.site {
+            params.push("$site".to_string());
+        }
+        let mut captures = HashMap::new();
+        let single = t.captures().take(2).count() == 1;
+        let values: Vec<_> = t
+            .columns
+            .iter()
+            .map(|column| {
+                if let Some(value) = &column.fixed {
+                    value.clone()
+                } else {
+                    let next = captures.len();
+                    let index = captures.entry(column.first).or_insert(next);
+                    let operand = if single {
+                        env.to_string()
+                    } else {
+                        format!("{env}[{index}]")
+                    };
+                    Value::Local(operand.into())
+                }
+            })
+            .collect();
+        if !captures.is_empty() {
+            params.push(env.to_string());
+        }
+        params.extend(self.argument.map(str::to_owned));
+        params.extend(t.params.iter().map(ToString::to_string));
+        let mut out = format!("({})=>", params.join(","));
+        if t.params.is_some() {
+            out.push('{');
+        }
+        render.expand(&t.body, Base::Relative(0), &values, &mut out);
+        if t.params.is_some() {
+            out.push('}');
+        }
+        out
+    }
+
+    /// As `render`, moving each shared function that reads nothing of its
+    /// lexical scope to `hoist`, which declares each distinct one once.
+    pub fn render_hoisting(
+        self,
+        view: String,
+        enclosing: bool,
+        prefix: &str,
+        mut hoist: Option<Hoist<'_>>,
+    ) -> (String, String) {
         if self.bodies.is_empty() && !view.contains('\0') {
             return (String::new(), view);
         }
@@ -350,56 +412,27 @@ impl Templates {
                 }
             }
         }
+        let mut declarations = String::new();
+        for i in 0..names.len() {
+            let Some(name) = names[i].clone() else {
+                continue;
+            };
+            // A callee's name is settled before its callers render.
+            if let Some(hoist) = hoist.as_mut() {
+                if let Some(global) = hoist.adopt(|| self.function(i, &names, false, "$c0")) {
+                    names[i] = Some(global);
+                    continue;
+                }
+            }
+            let env = format!("$c{}", self.declaration_depth);
+            let function = self.function(i, &names, enclosing, &env);
+            write!(declarations, "const {name}={function};").unwrap();
+        }
         let render = Render {
             templates: &self,
             names: &names,
             enclosing,
         };
-        let mut declarations = String::new();
-        for (i, name) in names.iter().enumerate() {
-            if let Some(name) = name {
-                let t = &self.bodies[i];
-                let mut params = Vec::new();
-                if t.site {
-                    params.push("$site".to_string());
-                }
-                let mut captures = HashMap::new();
-                let single = t.captures().take(2).count() == 1;
-                let env = format!("$c{}", self.declaration_depth);
-                let values: Vec<_> = t
-                    .columns
-                    .iter()
-                    .map(|column| {
-                        if let Some(value) = &column.fixed {
-                            value.clone()
-                        } else {
-                            let next = captures.len();
-                            let index = captures.entry(column.first).or_insert(next);
-                            let operand = if single {
-                                env.clone()
-                            } else {
-                                format!("{env}[{index}]")
-                            };
-                            Value::Local(operand.into())
-                        }
-                    })
-                    .collect();
-                if !captures.is_empty() {
-                    params.push(env);
-                }
-                params.extend(self.argument.map(str::to_owned));
-                params.extend(t.params.iter().map(ToString::to_string));
-                write!(declarations, "const {name}=({})=>", params.join(",")).unwrap();
-                if t.params.is_some() {
-                    declarations.push('{');
-                }
-                render.expand(&t.body, Base::Relative(0), &values, &mut declarations);
-                if t.params.is_some() {
-                    declarations.push('}');
-                }
-                declarations.push(';');
-            }
-        }
         let base = if enclosing {
             Base::Enclosing(0)
         } else {
@@ -549,5 +582,328 @@ impl Render<'_> {
                 out.push('}');
             }
         }
+    }
+}
+
+/// Shared mount functions declared once at the root of the view, for every
+/// scope whose function reads nothing that scope binds.
+#[derive(Default)]
+pub(super) struct Hoisted {
+    by_function: HashMap<String, String>,
+    names: std::collections::HashSet<String>,
+    declarations: String,
+}
+
+impl Hoisted {
+    /// The declarations so far, for the root scope to make first.
+    pub fn take(&mut self) -> String {
+        self.by_function.clear();
+        self.names.clear();
+        std::mem::take(&mut self.declarations)
+    }
+}
+
+pub(super) struct Hoist<'a> {
+    pub table: &'a mut Hoisted,
+    /// Whether a name is bound where the root's declarations are made.
+    pub root: &'a dyn Fn(&str) -> bool,
+}
+
+impl Hoist<'_> {
+    /// The root's name for a scope's shared function, when it reads only
+    /// its parameters, its own bindings and the root's. `canonical()` is
+    /// the function with the operands an enclosing shared body would take
+    /// written in, and its captures named independently of the scope's
+    /// depth; the root declares each distinct one once.
+    fn adopt(&mut self, canonical: impl FnOnce() -> String) -> Option<String> {
+        let canonical = canonical();
+        // A site or operand left for an enclosing shared body to supply.
+        if canonical.contains('\0') {
+            return None;
+        }
+        let free = free_names(&canonical)?;
+        let table = &*self.table;
+        if !free
+            .iter()
+            .all(|name| table.names.contains(*name) || (self.root)(name))
+        {
+            return None;
+        }
+        if let Some(name) = self.table.by_function.get(&canonical) {
+            return Some(name.clone());
+        }
+        let name = format!("$V{}", self.table.by_function.len());
+        write!(self.table.declarations, "const {name}={canonical};").unwrap();
+        self.table.names.insert(name.clone());
+        self.table.by_function.insert(canonical, name.clone());
+        Some(name)
+    }
+}
+
+/// Keywords and the globals generated code reads.
+const KNOWN: &[&str] = &[
+    "break",
+    "case",
+    "catch",
+    "const",
+    "continue",
+    "default",
+    "delete",
+    "do",
+    "else",
+    "false",
+    "finally",
+    "for",
+    "if",
+    "in",
+    "instanceof",
+    "let",
+    "new",
+    "null",
+    "of",
+    "return",
+    "switch",
+    "this",
+    "throw",
+    "true",
+    "try",
+    "typeof",
+    "undefined",
+    "var",
+    "void",
+    "while",
+    "NaN",
+    "Infinity",
+    "Array",
+    "BigInt",
+    "Boolean",
+    "Date",
+    "Error",
+    "Intl",
+    "JSON",
+    "Map",
+    "Math",
+    "Number",
+    "Object",
+    "Promise",
+    "RegExp",
+    "Set",
+    "String",
+    "Symbol",
+    "globalThis",
+    "isFinite",
+    "isNaN",
+    "parseFloat",
+    "parseInt",
+    "encodeURIComponent",
+    "decodeURIComponent",
+];
+
+#[derive(Clone, Copy, PartialEq)]
+enum Tok<'a> {
+    Id(&'a str),
+    Punct(u8),
+    Literal,
+}
+
+/// The JavaScript of generated code as tokens; `None` where a template
+/// literal or anything this reading does not follow appears.
+fn tokens(js: &str) -> Option<Vec<Tok<'_>>> {
+    let b = js.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    let ident = |c: u8| c.is_ascii_alphanumeric() || c == b'_' || c == b'$';
+    while i < b.len() {
+        let c = b[i];
+        if c.is_ascii_whitespace() {
+            i += 1;
+        } else if c == b'"' || c == b'\'' {
+            i += 1;
+            while i < b.len() && b[i] != c {
+                i += if b[i] == b'\\' { 2 } else { 1 };
+            }
+            if i >= b.len() {
+                return None;
+            }
+            i += 1;
+            out.push(Tok::Literal);
+        } else if c == b'`' || c >= 0x80 {
+            return None;
+        } else if c.is_ascii_digit() || (c == b'.' && b.get(i + 1).is_some_and(u8::is_ascii_digit))
+        {
+            while i < b.len() && (ident(b[i]) || b[i] == b'.') {
+                i += 1;
+            }
+            out.push(Tok::Literal);
+        } else if ident(c) {
+            let start = i;
+            while i < b.len() && ident(b[i]) {
+                i += 1;
+            }
+            out.push(Tok::Id(&js[start..i]));
+        } else if c == b'/' {
+            if b.get(i + 1).is_some_and(|&n| n == b'/' || n == b'*') {
+                return None;
+            }
+            let regex = match out.last() {
+                None => true,
+                Some(Tok::Punct(p)) => b"(,=:[!&|?{};+-*%<>~^".contains(p),
+                Some(Tok::Id(k)) => matches!(*k, "return" | "typeof" | "void" | "in" | "of"),
+                Some(Tok::Literal) => false,
+            };
+            i += 1;
+            if regex {
+                let mut class = false;
+                while i < b.len() && (class || b[i] != b'/') {
+                    match b[i] {
+                        b'\\' => i += 1,
+                        b'[' => class = true,
+                        b']' => class = false,
+                        _ => {}
+                    }
+                    i += 1;
+                }
+                if i >= b.len() {
+                    return None;
+                }
+                i += 1;
+                while i < b.len() && b[i].is_ascii_alphabetic() {
+                    i += 1;
+                }
+                out.push(Tok::Literal);
+            } else {
+                out.push(Tok::Punct(c));
+            }
+        } else {
+            out.push(Tok::Punct(c));
+            i += 1;
+        }
+    }
+    Some(out)
+}
+
+/// The names `js` reads that it does not bind itself. A name it binds
+/// anywhere counts as bound throughout, which suits generated code: a
+/// nested binding never shadows a name of an enclosing scope.
+fn free_names(js: &str) -> Option<Vec<&str>> {
+    let t = tokens(js)?;
+    let mut bound = std::collections::HashSet::new();
+    let mut skip = vec![false; t.len()];
+    let id = |k: usize| match t.get(k) {
+        Some(Tok::Id(n)) => Some(*n),
+        _ => None,
+    };
+    let punct = |k: usize, p: u8| t.get(k) == Some(&Tok::Punct(p));
+    let arrow = |k: usize| punct(k, b'=') && punct(k + 1, b'>');
+    for k in 0..t.len() {
+        match t[k] {
+            Tok::Id("function" | "class" | "var" | "with" | "eval" | "arguments") => return None,
+            Tok::Id("const" | "let") => {
+                // Each declarator: a name at the start or after a comma, until the `;`.
+                let (mut n, mut depth, mut name_next) = (k + 1, 0usize, true);
+                while n < t.len() {
+                    match t[n] {
+                        Tok::Id(name) if depth == 0 && name_next => {
+                            bound.insert(name);
+                            skip[n] = true;
+                        }
+                        Tok::Punct(b'(' | b'[' | b'{') => depth += 1,
+                        Tok::Punct(b')' | b']' | b'}') if depth == 0 => break,
+                        Tok::Punct(b')' | b']' | b'}') => depth -= 1,
+                        Tok::Punct(b';') if depth == 0 => break,
+                        _ => {}
+                    }
+                    name_next = depth == 0 && t[n] == Tok::Punct(b',');
+                    n += 1;
+                }
+            }
+            Tok::Id("catch") if punct(k + 1, b'(') => {
+                if let Some(name) = id(k + 2) {
+                    bound.insert(name);
+                    skip[k + 2] = true;
+                }
+            }
+            Tok::Id("break" | "continue") => {
+                if id(k + 1).is_some() {
+                    skip[k + 1] = true;
+                }
+            }
+            Tok::Id(name) if arrow(k + 1) => {
+                bound.insert(name);
+                skip[k] = true;
+            }
+            Tok::Id(_) if punct(k + 1, b':') => {
+                // A property name or a label.
+                if k == 0 || matches!(t[k - 1], Tok::Punct(b'{' | b',' | b';' | b'}')) {
+                    skip[k] = true;
+                }
+            }
+            // A member, not a spread.
+            Tok::Id(_) if k > 0 && punct(k - 1, b'.') && !(k > 1 && punct(k - 2, b'.')) => {
+                skip[k] = true
+            }
+            Tok::Punct(b')') if arrow(k + 1) => {
+                let mut n = k;
+                while n > 0 && !punct(n - 1, b'(') {
+                    n -= 1;
+                    match t[n] {
+                        Tok::Id(name) => {
+                            bound.insert(name);
+                            skip[n] = true;
+                        }
+                        Tok::Punct(b',') => {}
+                        _ => return None,
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut free: Vec<&str> = t
+        .iter()
+        .zip(&skip)
+        .filter_map(|(tok, &skipped)| match tok {
+            Tok::Id(name) if !skipped && !bound.contains(name) && !KNOWN.contains(name) => {
+                Some(*name)
+            }
+            _ => None,
+        })
+        .collect();
+    free.sort_unstable();
+    free.dedup();
+    Some(free)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::free_names;
+
+    #[test]
+    fn free_names_leave_out_parameters_bindings_keys_and_labels() {
+        let js = r#"($site,$c,p)=>{const v0=h(p,"img",5,{"a":"b"},0);let s0,s1;const $f=(a,b)=>a,$n=q.length;let $k=1,$b=f(1,2);L3:{if(!x_endsWith($c[0],"-f"))break L3;s0={s:0,n:i0()};}P(v0,"src",()=>cc("a/b",$c,10)?.x);q.map(l0=>l0+r_1()).y;g({...$a1});}"#;
+        assert_eq!(
+            free_names(js).unwrap(),
+            [
+                "$a1",
+                "P",
+                "cc",
+                "f",
+                "g",
+                "h",
+                "i0",
+                "q",
+                "r_1",
+                "x_endsWith"
+            ]
+        );
+    }
+
+    #[test]
+    fn free_names_follow_regex_literals_and_refuse_template_literals() {
+        assert_eq!(
+            free_names(r#"(v)=>/"[^"/]*"/i.test(v)?a:b"#).unwrap(),
+            ["a", "b"]
+        );
+        assert_eq!(free_names("(v)=>`${v}`"), None);
     }
 }
