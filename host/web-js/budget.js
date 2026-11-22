@@ -16,6 +16,12 @@ export function $E(x, label, instance) {
   x.message += ` in ${label}${bound(x)}`;
   throw x;
 }
+/** `f`, an evaluation whose trap `$E` names: `label`, or with `what`, site `label` and what it evaluates there
+ * (`" text"`). The label's text is made only when it traps. */
+export const $G = (f, instance, label, what) => (...a) => {
+  try { return f(...a); }
+  catch (x) { $E(x, what === undefined ? label : `site ${label}${what}`, instance); }
+};
 /** Throw a trap, where an expression stands. */
 export function $T(kind, pc) { throw new Trap(kind, pc); }
 /** Prop or style binding `f` of plan node `site` on element `e`, whose trap unsets its row `row` and the commit goes on

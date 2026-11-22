@@ -27,7 +27,8 @@ use std::collections::{BTreeMap, BTreeSet};
 /// What names a body may read, from where it is compiled.
 #[derive(Clone, Default)]
 pub struct Scope {
-    /// JavaScript label, evaluated only in the trap catch; whether it poisons a tree update.
+    /// The trap's label as `$G`'s arguments (a label, or a site and what it
+    /// evaluates there), made into text only in the catch; whether it poisons a tree update.
     pub evaluation: Option<(String, bool)>,
     /// JavaScript getters for the enclosing region frames, innermost last:
     /// (item, index, bound).
@@ -317,17 +318,9 @@ pub fn evaluated(f: String, scope: &Scope, before: usize, uses: &mut Uses) -> St
     if uses.metered == before {
         return f;
     }
-    let guard = uses.budget("$E");
-    let (head, body) = f.split_once("=>").expect("function");
-    let body = if body.starts_with('{') {
-        body[1..body.len() - 1].to_string()
-    } else {
-        format!("return {body};")
-    };
-    format!(
-        "{head}=>{{try{{{body}}}catch($e){{{guard}($e,{label},{});}}}}",
-        *instance as u8
-    )
+    // One shared wrapper (budget.js `$G`) in place of a `try` per evaluation.
+    let guard = uses.budget("$G");
+    format!("{guard}({f},{},{label})", *instance as u8)
 }
 
 /// A scope whose label is only constructed if this evaluation traps.

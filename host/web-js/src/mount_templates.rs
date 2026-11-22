@@ -90,13 +90,14 @@ impl Em<'_> {
         what: String,
         instance: bool,
     ) -> Scope {
-        if self.next_local_element.is_none() {
-            return code::evaluation(scope, format!("site {n} {what}"), instance);
-        }
-        let suffix = serde_json::to_string(&format!(" {what}")).unwrap();
-        let label = format!(r#""site "+({})+{suffix}"#, self.site_number(scope, n));
+        let site = if self.next_local_element.is_none() && !scope.capture_sites {
+            scope.operand(n.to_string())
+        } else {
+            self.site_number(scope, n)
+        };
+        let what = serde_json::to_string(&format!(" {what}")).unwrap();
         Scope {
-            evaluation: Some((label, instance)),
+            evaluation: Some((format!("{site},{what}"), instance)),
             ..scope.clone()
         }
     }

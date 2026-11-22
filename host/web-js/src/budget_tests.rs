@@ -222,7 +222,7 @@ fn labels_are_only_built_on_the_trap_path() {
         let body = decl(&js, name);
         let quoted = serde_json::to_string(label).unwrap();
         assert!(
-            body.contains(&format!("catch($e){{$E($e,{quoted},0)")),
+            body.contains("$G(") && body.contains(&format!(",0,{quoted})")),
             "{body}"
         );
     }
