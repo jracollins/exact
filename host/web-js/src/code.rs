@@ -515,6 +515,20 @@ impl Translator<'_> {
                 }
                 dead = false;
             }
+            // `c ? a : b` whose arms are each one expression is one, in place of
+            // two labelled blocks and a register.
+            if x.op == Opcode::JumpIfFalse && !dead {
+                if let Some((value, next, ends)) = self.ternary(ins, i, to, &targets)? {
+                    targets.retain(|(_, t)| !ends.contains(t));
+                    for (_, t) in targets.iter().filter(|(s, _)| *s == x.pc) {
+                        self.out.push_str(&format!("{}:{{", label(*t)));
+                    }
+                    self.pop()?;
+                    self.push(value);
+                    i = next;
+                    continue;
+                }
+            }
             let mut opening: Vec<(usize, usize)> = targets
                 .iter()
                 .filter(|(s, _)| *s == x.pc)
@@ -926,6 +940,80 @@ impl Translator<'_> {
             }
             None => Ok(Body::Stmts),
         }
+    }
+
+    /// The `JumpIfFalse` at `i` and the arms it chooses between, as one
+    /// conditional expression: `(c?a:b)`, the index to go on from, and the
+    /// two block targets it replaces. `None` where an arm writes a statement,
+    /// changes the stack beneath its value, or a jump enters or leaves it.
+    #[allow(clippy::type_complexity)]
+    fn ternary(
+        &mut self,
+        ins: &[Instruction],
+        i: usize,
+        to: usize,
+        targets: &[(usize, usize)],
+    ) -> Result<Option<(String, usize, [usize; 2])>, String> {
+        let pc = ins[i].pc;
+        let otherwise = ins[i].args[0] as usize;
+        let Some(j) = (i + 1..to).find(|&j| ins[j].pc == otherwise) else {
+            return Ok(None);
+        };
+        let jump = &ins[j - 1];
+        if j < i + 3 || jump.op != Opcode::Jump || jump.args[0] as usize <= otherwise {
+            return Ok(None);
+        }
+        let end = jump.args[0] as usize;
+        let end_pc = ins.get(to).map(|x| x.pc).unwrap_or(usize::MAX);
+        let k = if end == end_pc {
+            to
+        } else {
+            match (j..to).find(|&k| ins[k].pc == end) {
+                Some(k) => k,
+                None => return Ok(None),
+            }
+        };
+        // An arm that returns leaves the body; one value is all an arm may make.
+        if ins[i + 1..k].iter().any(|x| x.op == Opcode::Return) {
+            return Ok(None);
+        }
+        // Both blocks open here: no earlier jump lands inside the arms.
+        let opens_here = |t: usize| targets.iter().any(|&(s, tt)| tt == t && s == pc);
+        if !opens_here(otherwise) || !opens_here(end) {
+            return Ok(None);
+        }
+        let Some(c) = self.stack.last().cloned() else {
+            return Ok(None);
+        };
+        let beneath = self.stack[..self.stack.len() - 1].to_vec();
+        let mut arms = Vec::with_capacity(2);
+        for (from, until) in [(i + 1, j - 1), (j, k)] {
+            let mut arm = Translator {
+                shared: self.shared,
+                plan: self.plan,
+                scope: self.scope,
+                uses: self.uses,
+                out: String::new(),
+                stack: beneath.clone(),
+                max_depth: self.max_depth,
+                locals: self.locals,
+                max_local: None,
+                base_local: self.locals,
+            };
+            match arm.range(ins, from, until) {
+                Ok(Body::Expr(e))
+                    if arm.out.is_empty() && arm.stack == beneath && arm.max_local.is_none() =>
+                {
+                    arms.push(e)
+                }
+                _ => return Ok(None),
+            }
+        }
+        Ok(Some((
+            format!("({c}?{}:{})", arms[0], arms[1]),
+            k,
+            [otherwise, end],
+        )))
     }
 
     /// A `Map` or `Filter` at `pc` over `list`, its body `f`, as the VM runs

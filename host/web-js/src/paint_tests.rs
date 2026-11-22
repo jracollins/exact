@@ -889,10 +889,13 @@ fn a_symbols_own_tint_is_its_colour_here_too_a_states_as_well() {
         .find("\"data-testid\":\"stated\"")
         .expect("stated");
     let chain = &emitted.js[stated..];
-    let first = chain.find("s0=\"").map(|i| &chain[i..i + 18]).unwrap_or("");
+    let first = chain
+        .find("s_0()?\"")
+        .map(|i| &chain[i..i + 20])
+        .unwrap_or("");
     assert_eq!(
         first,
-        "s0=\"currentcolor\";",
+        "s_0()?\"currentcolor\"",
         "{}",
         &chain[..chain.len().min(600)]
     );

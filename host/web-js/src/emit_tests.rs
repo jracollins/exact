@@ -1531,3 +1531,15 @@ fn a_literal_props_concatenation_is_one_string() {
     assert!(js.contains(r#""data-symbol-source":"symbol:star""#), "{js}");
     assert!(js.contains(r#""a!1""#) && !js.contains("cc("), "{js}");
 }
+
+/// A `?:` whose arms are each one expression is one, with no labelled block.
+#[test]
+fn a_conditional_with_expression_arms_is_a_conditional_expression() {
+    let plan = contract::compile(
+        "component App\n  state on = false\n  state n = 0\n  view\n    column\n      text (on ? \"a\" : n > 2 ? \"b\" : \"c\")\n",
+    )
+    .unwrap();
+    let js = crate::emit::emit(&plan, false, false).unwrap().js;
+    assert!(js.contains(r#"(s_0()?"a":((s_1()>2)?"b":"c"))"#), "{js}");
+    assert!(!js.contains("break L"), "{js}");
+}
