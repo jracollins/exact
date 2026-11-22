@@ -203,6 +203,9 @@ pub(crate) fn compile(
             return Ok(ty);
         }
     }
+    if let Some(ty) = crate::fn_fold::fold_literal(l, asm, e) {
+        return Ok(ty);
+    }
     Ok(match e {
         Expr::Number(n, _) => {
             asm.number(*n);

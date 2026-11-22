@@ -1518,3 +1518,16 @@ fn a_mount_shared_in_several_scopes_is_declared_once_at_the_root() {
         assert!(js.contains("const $v") && js.contains("i0()"), "{js}");
     }
 }
+
+/// A literal prop's concatenation is one string in the plan, and its
+/// comparisons a bool: the image's source is its literal, and the label's text.
+#[test]
+fn a_literal_props_concatenation_is_one_string() {
+    let plan = contract::compile(
+        "component App\n  view\n    column\n      Sym(name=\"star\", label=\"a\")\ncomponent Sym\n  props\n    name: string\n    label: string\n  view\n    row\n      image (\"symbol:\" + name) width=16 height=16\n      text `${label}!` + (label == \"a\" ? \"1\" : \"2\")\n",
+    )
+    .unwrap();
+    let js = crate::emit::emit(&plan, false, false).unwrap().js;
+    assert!(js.contains(r#""data-symbol-source":"symbol:star""#), "{js}");
+    assert!(js.contains(r#""a!1""#) && !js.contains("cc("), "{js}");
+}

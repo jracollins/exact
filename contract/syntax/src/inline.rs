@@ -867,6 +867,20 @@ fn inline_nodes(
                 span,
                 ..
             } => {
+                let substituted = subst_expr(cond, subst);
+                // A condition that a use's literal props make literal shows one
+                // arm for good: its nodes are the enclosing arm's, and the other
+                // arm is not expanded (`if t == "inbox"` in a use with `t="work"`).
+                if literal_condition(cond).is_none() {
+                    if let Some(shown) = literal_condition(&substituted) {
+                        let arm = if shown { then } else { otherwise };
+                        out.extend(inline_nodes(arm, subst, ctx, Some(siblings))?);
+                        ctx.outer_step = outer;
+                        ctx.place.truncate(parent);
+                        ctx.site_depth -= usize::from(is_site);
+                        continue;
+                    }
+                }
                 let tag = ctx.tag();
                 let then = ctx.in_arm(tag, 0, |ctx| inline_nodes(then, subst, ctx, Some(siblings)));
                 let otherwise = ctx.in_arm(tag, 1, |ctx| {
@@ -874,7 +888,7 @@ fn inline_nodes(
                 });
                 out.push(Node::When {
                     tag,
-                    cond: subst_expr(cond, subst),
+                    cond: substituted,
                     then: then?,
                     otherwise: otherwise?,
                     span: *span,
@@ -943,6 +957,52 @@ fn inline_nodes(
         ctx.site_depth -= usize::from(is_site);
     }
     Ok(out)
+}
+
+/// The value of an `if` condition with no names in it: a `bool`, `not`,
+/// `and`/`or` of such, or `==`/`!=` of two literals of one kind, through the
+/// type ascriptions typed expansion adds to a prop's argument.
+fn literal_condition(e: &Expr) -> Option<bool> {
+    use crate::ast::{BinOp, UnOp};
+    #[derive(PartialEq)]
+    enum Scalar<'a> {
+        Str(&'a str),
+        Number(f64),
+        Bool(bool),
+    }
+    fn bare(mut e: &Expr) -> &Expr {
+        while let Expr::Typed(inner, _, _) = e {
+            e = inner;
+        }
+        e
+    }
+    fn scalar(e: &Expr) -> Option<Scalar<'_>> {
+        match bare(e) {
+            Expr::Str(s, _) => Some(Scalar::Str(s)),
+            Expr::Number(n, _) => Some(Scalar::Number(*n)),
+            Expr::Bool(b, _) => Some(Scalar::Bool(*b)),
+            _ => None,
+        }
+    }
+    match bare(e) {
+        Expr::Bool(b, _) => Some(*b),
+        Expr::Unary(UnOp::Not, x, _) => literal_condition(x).map(|b| !b),
+        Expr::Binary(op @ (BinOp::And | BinOp::Or), a, b, _) => {
+            let (a, b) = (literal_condition(a)?, literal_condition(b)?);
+            Some(if *op == BinOp::And { a && b } else { a || b })
+        }
+        Expr::Binary(op @ (BinOp::Eq | BinOp::Ne), a, b, _) => {
+            let (a, b) = (scalar(a)?, scalar(b)?);
+            let same_kind = matches!(
+                (&a, &b),
+                (Scalar::Str(_), Scalar::Str(_))
+                    | (Scalar::Number(_), Scalar::Number(_))
+                    | (Scalar::Bool(_), Scalar::Bool(_))
+            );
+            same_kind.then(|| (a == b) == (*op == BinOp::Eq))
+        }
+        _ => None,
+    }
 }
 
 /// Whether a `for` over `list` makes the router's rows: `Some(true)` for its

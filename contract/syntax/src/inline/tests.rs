@@ -695,3 +695,88 @@ fn a_renamed_expression_let_preserves_call_heads_and_renames_value_references() 
         call("choose", vec![Expr::Number(3.0, span), id("pick")])
     );
 }
+
+/// A use whose literal prop makes an `if` literal expands the arm it shows,
+/// in both expansions, and that arm's state is owned where the `if` was; a
+/// prop that is not literal keeps the `if`.
+#[test]
+fn a_literal_prop_expands_only_the_arm_its_condition_shows() {
+    let src = "component App
+  state n = \"later\"
+  view
+    column
+      Nav(t=\"work\")
+      Nav(t=n)
+
+component Nav
+  props
+    t: string
+  view
+    row
+      if t == \"inbox\"
+        text \"Inbox\"
+      else if t == \"work\" and not false
+        Editor()
+      else
+        text \"Later\"
+
+component Editor
+  state draft = \"\"
+  view
+    text draft
+";
+    use crate::ast::Node;
+    fn shape(nodes: &[Node], out: &mut Vec<String>) {
+        for n in nodes {
+            match n {
+                Node::Element {
+                    tag,
+                    positional,
+                    children,
+                    ..
+                } => {
+                    if let Some(Expr::Str(s, _)) = positional.first() {
+                        out.push(s.clone());
+                    } else {
+                        out.push(tag.clone());
+                    }
+                    shape(children, out);
+                }
+                Node::When {
+                    then, otherwise, ..
+                } => {
+                    out.push("if".into());
+                    shape(then, out);
+                    shape(otherwise, out);
+                }
+                _ => out.push("?".into()),
+            }
+        }
+    }
+    let file = crate::parse(src).unwrap();
+    let plain = super::expand(&file).unwrap();
+    let (typed, errors) = super::expand_typed(&file);
+    assert!(errors.is_empty(), "{errors:?}");
+    for ex in [&plain, &typed] {
+        let mut out = Vec::new();
+        shape(&ex.root.view, &mut out);
+        assert_eq!(
+            out,
+            ["column", "row", "text", "row", "if", "Inbox", "if", "text", "Later"],
+            "{:?}",
+            ex.root.view
+        );
+    }
+    assert_eq!(plain.owners, typed.owners);
+    // The first Editor's state belongs to no arm; the second's to its `if`'s.
+    assert!(
+        matches!(plain.owners[1], super::Owner::Instance),
+        "{:?}",
+        plain.owners
+    );
+    assert!(
+        matches!(plain.owners[2], super::Owner::Arm { arm: 0, .. }),
+        "{:?}",
+        plain.owners
+    );
+}
