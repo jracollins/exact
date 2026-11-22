@@ -107,21 +107,7 @@ pub(crate) fn fold(
 /// Anything the evaluator does not finish, including a trap, compiles as
 /// before, so it fails at run time as it did.
 pub(crate) fn fold_literal(l: &mut Lowerer<'_>, asm: &mut Asm, e: &Expr) -> Option<Ty> {
-    // Forms whose value is never an option, so the value's kind is the type.
-    let folds = match e {
-        Expr::Binary(..) | Expr::Unary(..) | Expr::Template(..) => true,
-        Expr::Member(_, field, _) => field == "length",
-        Expr::Call(name, ..) => {
-            !l.fns.contains_key(name.as_str())
-                && Stdlib::from_name(name).is_some_and(|f| SCALAR.contains(&f))
-        }
-        _ => false,
-    };
-    if !folds || !literal(l, e) || writes_a_number(e) {
-        return None;
-    }
-    let scope = Scope::default();
-    match l.constants(&scope).value(e).ok()? {
+    match folded(l, e)? {
         Value::Number(n) => {
             asm.number(n);
             Some(Ty::Number)
@@ -136,6 +122,35 @@ pub(crate) fn fold_literal(l: &mut Lowerer<'_>, asm: &mut Asm, e: &Expr) -> Opti
             Some(Ty::String)
         }
     }
+}
+
+/// The text [`fold_literal`] would write for `e`, when it folds to one: an
+/// image source `"symbol:icon." + "layers"` is then read as the literal
+/// `"symbol:icon.layers"` is (`symbols::roles`), its icon's source form.
+pub(crate) fn literal_text(l: &Lowerer<'_>, e: &Expr) -> Option<String> {
+    match folded(l, e)? {
+        Value::Number(_) | Value::Bool(_) => None,
+        v => v.as_str().map(str::to_string),
+    }
+}
+
+/// The value of `e` when it has no names in it and is more than a literal,
+/// of a form whose value is never an option, so the value's kind is the type.
+fn folded(l: &Lowerer<'_>, e: &Expr) -> Option<Value> {
+    let folds = match e {
+        Expr::Binary(..) | Expr::Unary(..) | Expr::Template(..) => true,
+        Expr::Member(_, field, _) => field == "length",
+        Expr::Call(name, ..) => {
+            !l.fns.contains_key(name.as_str())
+                && Stdlib::from_name(name).is_some_and(|f| SCALAR.contains(&f))
+        }
+        _ => false,
+    };
+    if !folds || !literal(l, e) || writes_a_number(e) {
+        return None;
+    }
+    let scope = Scope::default();
+    l.constants(&scope).value(e).ok()
 }
 
 /// Whether `e` turns a number into text, which each host writes itself:

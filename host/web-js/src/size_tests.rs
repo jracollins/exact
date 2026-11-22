@@ -40,7 +40,7 @@ component Tag
 #[test]
 fn a_mount_shared_in_several_scopes_is_declared_once_at_the_root() {
     let plan = contract::compile(
-        "component App\n  state items = [\"a\", \"b\"]\n  view\n    column\n      for it in items key = it\n        row\n          Sym(name=\"star\")\n          Sym(name=\"layers\")\n          Label(t=it)\n          Label(t=it)\n      for it in items key = it\n        column\n          Sym(name=\"star\")\n          Sym(name=\"clock\")\ncomponent Label\n  props\n    t: string\n  view\n    row padding=4\n      text t\n      text \"!\"\ncomponent Sym\n  props\n    name: string\n  view\n    image (\"symbol:icon.\" + name) width=16 height=16\n",
+        "component App\n  state items = [\"a\", \"b\"]\n  view\n    column\n      for it in items key = it\n        row\n          Sym(name=\"star\")\n          Sym(name=\"layers\")\n          Label(t=it)\n          Label(t=it)\n      for it in items key = it\n        column\n          Sym(name=\"star\")\n          Sym(name=\"lock\")\ncomponent Label\n  props\n    t: string\n  view\n    row padding=4\n      text t\n      text \"!\"\ncomponent Sym\n  props\n    name: string\n  view\n    image (\"symbol:\" + name) width=16 height=16\n",
     )
     .unwrap();
     for (sites, dev) in [(false, false), (true, true)] {

@@ -987,6 +987,9 @@ impl Translator<'_> {
         };
         let beneath = self.stack[..self.stack.len() - 1].to_vec();
         let mut arms = Vec::with_capacity(2);
+        // The locals each arm leaves: an `and`/`or` arm drops the local its
+        // operand was bound to, so the code after reads and binds from there.
+        let mut after = None;
         for (from, until) in [(i + 1, j - 1), (j, k)] {
             let mut arm = Translator {
                 shared: self.shared,
@@ -1002,12 +1005,19 @@ impl Translator<'_> {
             };
             match arm.range(ins, from, until) {
                 Ok(Body::Expr(e))
-                    if arm.out.is_empty() && arm.stack == beneath && arm.max_local.is_none() =>
+                    if arm.out.is_empty()
+                        && arm.stack == beneath
+                        && arm.max_local.is_none()
+                        && after.is_none_or(|l| l == arm.locals) =>
                 {
+                    after = Some(arm.locals);
                     arms.push(e)
                 }
                 _ => return Ok(None),
             }
+        }
+        if let Some(l) = after {
+            self.locals = l;
         }
         Ok(Some((
             format!("({c}?{}:{})", arms[0], arms[1]),

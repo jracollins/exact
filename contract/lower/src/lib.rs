@@ -1408,7 +1408,13 @@ impl<'a> Lowerer<'a> {
                     prop,
                     exact_kernel::PropId::ImageSource | exact_kernel::PropId::TipImage
                 )
-                .then(|| symbols::roles(&a.value))
+                .then(|| {
+                    // A source that folds to a literal (an inlined prop's
+                    // `"symbol:icon." + name`) is read as that literal.
+                    let text =
+                        fn_fold::literal_text(self, &a.value).map(|s| Expr::Str(s, a.value.span()));
+                    symbols::roles(text.as_ref().unwrap_or(&a.value)).or(text)
+                })
                 .flatten()
                 {
                     glass = role;

@@ -603,8 +603,14 @@ impl Lowerer<'_> {
                 );
             };
             // @ref LLP 1116.007 D3.1 — a symbol by another spelling is its role.
+            // A source that folds to a literal (an inlined prop's
+            // `"symbol:icon." + name`) is read as that literal.
             let role = (prop == exact_kernel::PropId::ImageSource)
-                .then(|| crate::symbols::roles(first))
+                .then(|| {
+                    let text = crate::fn_fold::literal_text(self, first)
+                        .map(|s| Expr::Str(s, first.span()));
+                    crate::symbols::roles(text.as_ref().unwrap_or(first)).or(text)
+                })
                 .flatten();
             let first = role.as_ref().unwrap_or(first);
             let (code, ty) = self.typed_code(first, scope, locals)?;
