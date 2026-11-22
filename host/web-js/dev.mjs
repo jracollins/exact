@@ -34,7 +34,7 @@ import { openRemoteCanvas } from '../../scripts/forma-canvas.mjs';
 import { mapCard, pullMap } from '../../scripts/forma-inspect.mjs';
 import { serveCommands, serveReport, streamFrame } from '../../scripts/forma-builds.mjs';
 import { EXE, depInfoOf, fresh, freshCompiler, webCompiler } from './module.mjs';
-import { RustMissing, fromSets, launch, rustMissing, toolEnv } from '../../scripts/tools.mjs';
+import { RustMissing, fromSet, fromSets, launch, rustMissing, toolEnv } from '../../scripts/tools.mjs';
 import { hostModuleSources } from './glue.mjs';
 import { engagement } from '../web/engagement.js';
 import { schemeHead } from '../web/look.mjs';
@@ -403,8 +403,11 @@ export async function devJs({ app, dist, port, host, origins, gate, lan, allowHo
     tool.ready = false;
     const waited = tool.child || tool.cleaner;
     stopGroup(tool.child);
-    if (!fresh(ownTool, depInfoOf(ownTool))) {
-      const set = fromSets('exact-web-js');
+    // A set kept here from this checkout's bytes comes first, as the scripts take one (tools.mjs `keptOrOwn`): the
+    // same sources at host-dev, so no Cargo check runs beside every build. EXACT_TOOLS=local keeps the loop's own first.
+    const kept = process.env.EXACT_TOOLS === 'local' ? null : fromSet('exact-web-js', 'built');
+    if (kept || !fresh(ownTool, depInfoOf(ownTool))) {
+      const set = kept ?? fromSets('exact-web-js');
       if (set || rustMissing()) {
         Object.assign(tool, { path: set?.path ?? ownTool, set: !!set, ready: !!set, built: null, child: null });
         console.log(set ? 'design reader ready (a tool set\'s)' : `the design reader did not build (design edits take the full build):\n${new RustMissing('exact-web-js').message}`);
