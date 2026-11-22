@@ -247,6 +247,8 @@ thread_local! {
     /// The design a `var()` may name while the app's styles are lowered,
     /// read into [`Tokens`] only when a row needs them ([`carried`]).
     static DESIGN: std::cell::RefCell<Option<Noted>> = const { std::cell::RefCell::new(None) };
+    /// [`Tokens::of`] the noted design, read once per lowering.
+    static TOKENS: std::cell::RefCell<Option<std::rc::Rc<Tokens>>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Note `file`'s design for the rows [`carried`] checks, as lowering starts.
@@ -259,6 +261,7 @@ pub(crate) fn note(file: &File) {
         declared_properties(file),
     );
     DESIGN.with(|d| *d.borrow_mut() = Some(noted));
+    TOKENS.with(|t| *t.borrow_mut() = None);
 }
 
 /// A style row's `var()` that reached it through a component's argument,
@@ -289,21 +292,30 @@ pub(crate) fn carried(a: &Attr) -> Result<(), LowerError> {
     if !tags::style(&a.name) || !mentions(&a.value) {
         return Ok(());
     }
-    let Some((design, packages, theme, runtime)) = DESIGN.with(|d| d.borrow().clone()) else {
+    let Some(tokens) = TOKENS.with(|t| t.borrow().clone()).or_else(|| {
+        let tokens = DESIGN.with(|d| {
+            let d = d.borrow();
+            let (design, packages, theme, runtime) = d.as_ref()?;
+            let mut tokens = Tokens::of(design.as_deref(), packages, theme.as_ref());
+            tokens.runtime = runtime.clone();
+            Some(std::rc::Rc::new(tokens))
+        })?;
+        TOKENS.with(|t| *t.borrow_mut() = Some(tokens.clone()));
+        Some(tokens)
+    }) else {
         return Ok(());
     };
-    let mut tokens = Tokens::of(design.as_deref(), &packages, theme.as_ref());
-    tokens.runtime = runtime;
+    let tokens = &*tokens;
     let (mut out, mut refused) = (Rewritten::default(), None);
     value(
         &mut a.value.clone(),
-        &tokens,
+        tokens,
         row_mode(a),
         &mut out,
         &mut refused,
     );
     match refused {
-        Some((why, literal, span)) => Err(refusal(a, why, &literal, span, &tokens)),
+        Some((why, literal, span)) => Err(refusal(a, why, &literal, span, tokens)),
         None => Ok(()),
     }
 }

@@ -415,10 +415,16 @@ pub(crate) fn press_refusal(rows: &[StyleId], n: f64, name: &str) -> Option<Stri
 
 /// The target of a style attribute, if `name` is one.
 pub fn lookup(name: &str) -> Option<AttrTarget> {
-    STYLE_NAMES
-        .iter()
-        .find(|(n, ..)| *n == name)
-        .map(|(.., t)| t.clone())
+    // The first entry of each name, as the linear `find` this replaces chose.
+    static INDEX: std::sync::LazyLock<std::collections::HashMap<&'static str, usize>> =
+        std::sync::LazyLock::new(|| {
+            let mut index = std::collections::HashMap::new();
+            for (i, (n, ..)) in STYLE_NAMES.iter().enumerate() {
+                index.entry(*n).or_insert(i);
+            }
+            index
+        });
+    INDEX.get(name).map(|&i| STYLE_NAMES[i].2.clone())
 }
 
 /// The old spellings an author may still write inside a value, each with

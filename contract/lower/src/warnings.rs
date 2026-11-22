@@ -812,6 +812,8 @@ struct Leaves<'a> {
     /// The entries a row names: their colours are their declaration's to
     /// report, once, not each row's.
     named: std::cell::RefCell<Vec<String>>,
+    /// Whether each of `theme`'s names is a role's spelling, read once.
+    is_role: Vec<bool>,
 }
 
 impl Leaves<'_> {
@@ -821,12 +823,9 @@ impl Leaves<'_> {
     fn entry_named(&self, word: &str) -> Option<(&str, &str)> {
         self.theme
             .iter()
-            .find(|(name, _)| {
-                *name == word
-                    || exact_kernel::style::roles::role(name).is_some()
-                        && name.eq_ignore_ascii_case(word)
-            })
-            .map(|(name, value)| (name.as_str(), *value))
+            .zip(&self.is_role)
+            .find(|((name, _), role)| *name == word || **role && name.eq_ignore_ascii_case(word))
+            .map(|((name, value), _)| (name.as_str(), *value))
     }
 
     /// The literal colours `e` may be: its string leaves, through `?:`,
@@ -994,11 +993,15 @@ fn one_scheme(
         spelled.push((e.name.clone(), value.as_str()));
         spelled.push((format!("-exact-{}", e.name), value.as_str()));
     }
+    let is_role = (spelled.iter())
+        .map(|(name, _)| exact_kernel::style::roles::role(name).is_some())
+        .collect();
     let leaves = Leaves {
         fns,
         derives: checking.derives(),
         theme: spelled,
         named: Default::default(),
+        is_role,
     };
     // A token's colour when it is one in light and dark, by any spelling.
     let one = |name: &str| {
