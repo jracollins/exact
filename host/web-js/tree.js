@@ -134,7 +134,7 @@ const BOOL =
   // LLP 1020.002 Q4).
   NOT_DOM =
     /^(partition|appleAllowsBackForwardNavigationGestures|appleAllowsMagnification|appleInactiveSchedulingPolicy)$/i;
-/** The attributes nearly every element has, by the short names `h`'s attributes give them (emit.rs `SHORT`). */
+/** The attributes nearly every element has, by the short names `h`'s attributes give them (attrs_object.rs `SHORT`). */
 export const SHORT = { F: 'data-exact-f', T: 'data-exact-text' };
 /** A loaded piece's own handling of a prop (symbols.js's `src`): true when handled. */
 export const PropHooks = {};

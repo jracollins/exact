@@ -20,6 +20,9 @@ use std::fmt::Write as _;
 mod actions;
 #[path = "answers.rs"]
 mod answers;
+#[path = "attrs_object.rs"]
+mod attrs_object;
+use attrs_object::attrs_object;
 #[path = "commands.rs"]
 mod commands;
 #[path = "each.rs"]
@@ -129,10 +132,6 @@ pub fn value_js(v: &Value) -> String {
         }
     }
 }
-
-/// The attributes nearly every element has, by the short names `h` takes for
-/// them (tree.js `SHORT`), in the same place among its attributes.
-const SHORT: &[(&str, &str)] = &[("F", "data-exact-f"), ("T", "data-exact-text")];
 
 struct Em<'a> {
     plan: &'a Plan,
@@ -1037,33 +1036,7 @@ impl Em<'_> {
         // Inside a mount, `data-site` is the caller's site plus this node's offset.
         let site = (self.next_local_element.is_some() || scope.capture_sites)
             .then(|| format!("\"\"+({})", self.site_number(scope, i)));
-        let attrs_js = if attrs.is_empty() {
-            "0".to_string()
-        } else {
-            format!(
-                "{{{}}}",
-                attrs
-                    .iter()
-                    .map(|(k, v)| {
-                        let value = match &site {
-                            Some(site) if k == "data-site" => site.clone(),
-                            // tree.js writes a number's text, the attribute's.
-                            _ if k == "data-exact-f"
-                                && v.parse::<u32>().is_ok_and(|n| n.to_string() == *v) =>
-                            {
-                                scope.operand(v.clone())
-                            }
-                            _ => scope.operand(serde_json::to_string(v).unwrap()),
-                        };
-                        match SHORT.iter().find(|(_, long)| long == k) {
-                            Some((short, _)) => format!("{short}:{value}"),
-                            None => format!("{}:{value}", serde_json::to_string(k).unwrap()),
-                        }
-                    })
-                    .collect::<Vec<_>>()
-                    .join(",")
-            )
-        };
+        let attrs_js = attrs_object(&attrs, site.as_deref(), scope);
         let text = content
             .map(|t| scope.operand(serde_json::to_string(&t).unwrap()))
             .unwrap_or("0".into());
