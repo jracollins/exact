@@ -16,10 +16,18 @@ impl Em<'_> {
                 capture: true,
                 ..Scope::default()
             };
+            // The row is the function's own first parameter, so it is added
+            // before a metered body is wrapped in its trap guard (`$G(f,…)`):
+            // added after, it would be the guard's argument, read unbound.
+            let guarded = code::evaluation(&scope, format!("action {:?}", plan.str(r.name)), false);
+            let before = self.uses.metered;
             let mut f = code::function(
                 plan,
                 plan.code(r.body),
-                &code::evaluation(&scope, format!("action {:?}", plan.str(r.name)), false),
+                &Scope {
+                    evaluation: None,
+                    ..guarded.clone()
+                },
                 r.params.len as usize,
                 &mut self.uses,
             )
@@ -28,6 +36,7 @@ impl Em<'_> {
                 self.row_actions.insert(i);
                 f = f.replacen('(', "($r,", 1).replace("($r,)", "($r)");
             }
+            let f = code::evaluated(f, &guarded, before, &mut self.uses);
             // Reading a captured prop through an action has the same limits as
             // reading it in place. Only authored arguments have a string budget
             // and require finite numbers (LLP 1090 D6).

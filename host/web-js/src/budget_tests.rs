@@ -122,6 +122,17 @@ fn act_names_its_string_parameters() {
     );
 }
 
+/// A metered action of a row's component takes the row as its function's
+/// first parameter, inside the trap guard (`$G`), not as the guard's: the
+/// guard's call would read `$r` where no row is bound.
+#[test]
+fn a_metered_row_action_takes_its_row_inside_the_guard() {
+    let (_, js) = js("component App\n  resource ids = ids() as shape string[]\n  view\n    column\n      for i in ids key=i\n        Row(all=ids)\ncomponent Row\n  props\n    all: string[]\n  state got = \"\"\n  action take\n    got = all.filter(x => x != got).join(\",\")\n  view\n    button press=take testId=\"go\"\n      text got\n");
+    let take = decl(&js, "a_0");
+    assert!(take.starts_with("const a_0=act($G(($r,p0)=>{"), "{take}");
+    assert!(!take.contains("$G($r"), "{take}");
+}
+
 /// Every check names the pc of the instruction the VM checks at.
 #[test]
 fn every_check_names_its_instructions_pc() {
