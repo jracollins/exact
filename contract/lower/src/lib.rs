@@ -24,6 +24,7 @@ pub mod anatomy;
 mod atoms;
 mod box_transform;
 mod bundled;
+mod fn_fold;
 pub use bundled::image_svg_paths;
 mod buttons;
 mod cells;

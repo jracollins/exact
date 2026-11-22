@@ -428,6 +428,9 @@ pub(crate) fn compile(
                 return record(l, asm, name, args, scope, locals);
             }
             if let Some((f, shared)) = l.fns.get(name.as_str()).copied() {
+                if let Some(ty) = crate::fn_fold::fold(l, asm, e, name, args) {
+                    return Ok(ty);
+                }
                 // A `fn` (LLP 1017 P5), expanded here: each argument bound
                 // as a local, the body compiled in a scope of the parameters
                 // only, the locals dropped after — no new opcode, no table,

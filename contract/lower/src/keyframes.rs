@@ -31,6 +31,19 @@ impl<'a> Context<'a> {
 
     /// Evaluate literal text with the runtime VM, refusing executed input reads.
     pub(crate) fn constant(&self, e: &Expr) -> Result<String, String> {
+        let value = self.value(e)?;
+        match value {
+            Value::Number(n) => Ok(exact_num::js(n)),
+            Value::Bool(b) => Ok(b.to_string()),
+            v => v
+                .as_str()
+                .map(str::to_string)
+                .ok_or_else(|| "the expression has no constant number or string value".to_string()),
+        }
+    }
+
+    /// Evaluate `e` with the runtime VM, refusing executed input reads.
+    pub(crate) fn value(&self, e: &Expr) -> Result<Value, String> {
         let mut compiler = Constant {
             b: PlanBuilder::new(exact_kernel::SCHEMA_DIGEST, 0),
             fns: &self.fns,
@@ -45,12 +58,7 @@ impl<'a> Context<'a> {
             failure: None,
         };
         let value = compiler.evaluate(e, self.scope);
-        let text = value.and_then(|(_, value)| match value {
-            Value::Number(n) => Some(exact_num::js(n)),
-            Value::Bool(b) => Some(b.to_string()),
-            v => v.as_str().map(str::to_string),
-        });
-        text.ok_or_else(|| {
+        value.map(|(_, value)| value).ok_or_else(|| {
             compiler
                 .failure
                 .unwrap_or_else(|| "the expression has no constant number or string value".into())
