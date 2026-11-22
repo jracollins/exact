@@ -262,11 +262,7 @@ pub fn emit(plan: &Plan, site_attrs: bool, dev_reload: bool) -> Result<Output, S
         out: String::new(),
         mount_templates: Default::default(),
         next_local_element: None,
-        repeated_nodes: if site_attrs || dev_reload {
-            Vec::new()
-        } else {
-            sites::repeated_nodes(plan, &sites)
-        },
+        repeated_nodes: sites::repeated_nodes(plan, &sites),
         classes: Vec::new(),
         looks: Vec::new(),
         press_paint: false,
@@ -1031,6 +1027,9 @@ impl Em<'_> {
             }
             format!("{}", at + 1)
         };
+        // Inside a mount, `data-site` is the caller's site plus this node's offset.
+        let site = (self.next_local_element.is_some() || scope.capture_sites)
+            .then(|| format!("\"\"+({})", self.site_number(scope, i)));
         let attrs_js = if attrs.is_empty() {
             "0".to_string()
         } else {
@@ -1041,7 +1040,10 @@ impl Em<'_> {
                     .map(|(k, v)| format!(
                         "{}:{}",
                         serde_json::to_string(k).unwrap(),
-                        scope.operand(serde_json::to_string(v).unwrap())
+                        match &site {
+                            Some(site) if k == "data-site" => site.clone(),
+                            _ => scope.operand(serde_json::to_string(v).unwrap()),
+                        }
                     ))
                     .collect::<Vec<_>>()
                     .join(",")
@@ -1079,7 +1081,7 @@ impl Em<'_> {
                 }
                 // A trap belongs to this binding instance even before it has a DOM element.
                 let f = self.binding_value(i, "{}", &b, scope)?;
-                let f = self.counted(i, k, f);
+                let f = self.counted(i, &e, k, f, scope);
                 let read = format!("{e}{name}");
                 let memo = self.uses.rt("bindingMemo");
                 let _ = write!(self.out, "const {read}={memo}({f});");
@@ -1223,7 +1225,7 @@ impl Em<'_> {
                 let f = self
                     .bound(i, &e, &b, scope)
                     .map_err(|x| format!("node {i}: {x}"))?;
-                self.counted(i, k, f)
+                self.counted(i, &e, k, f, scope)
             };
             self.paint_binding(node_type, &b, &e, &f);
             match b.kind {
@@ -1274,7 +1276,7 @@ impl Em<'_> {
             seen.extend(raw.map(|raw| lower::Seen { b, f, raw, at, end }));
         }
         if !seen.is_empty() {
-            self.lower(&e, &class, &parts, scope, seen)?;
+            self.lower(i, &e, &class, &parts, scope, seen)?;
         }
         self.motion_node(i, &e, scope)?;
         self.height_owner(i, &e, scope)?;

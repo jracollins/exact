@@ -69,7 +69,7 @@ impl Em<'_> {
         let mut inner = scope.clone();
         inner.unsettled = true;
         inner.evaluation = None;
-        inner.capture = !self.site_attrs && !self.dev_reload;
+        inner.capture = true;
         let mut templates = super::templates::Templates::computations(
             self.mount_templates.scope_depth + 1,
             "$budget",
@@ -147,7 +147,7 @@ impl Em<'_> {
                         s.frames.push(Frame::default());
                         s
                     };
-                    sc.capture = !self.site_attrs && !self.dev_reload;
+                    sc.capture = true;
                     // The arm's own slots, started from their initializers
                     // each time it shows, dropped when it hides (LLP 1017 P4c).
                     // A tab panel's one arm (LLP 1075.003 §9.14): the dev
@@ -162,7 +162,7 @@ impl Em<'_> {
                     let decl = self.owned(*arm, &format!("$a{arm}"), &mut sc, carry.as_deref())?;
                     self.out.push_str(&decl);
                     let outer_names = self.next_local_element;
-                    self.next_local_element = (!self.site_attrs && !self.dev_reload).then_some(0);
+                    self.next_local_element = Some(0);
                     let binds = !path.is_empty() || !decl.is_empty() || (k == 0 && bound.is_some());
                     if binds && sc.capture && path.is_empty() && (k != 0 || bound.is_none()) {
                         // This arm binds only getters and the row state object. A mount shared

@@ -1,6 +1,7 @@
 //! Dynamic style rows (rt.js `S`, `Sm`), their inline static rows, and bound `data-*` words.
 
 use super::Em;
+use crate::code::Scope;
 use crate::style;
 use exact_kernel::{NodeType, PropId, StyleId};
 use exact_plan::{BindingKind, BindingsRow, NodesId};
@@ -132,16 +133,26 @@ impl Em<'_> {
         }
     }
 
-    /// A development build's binding `k` of node `i`, counted (LLP 1079 D1,
-    /// perf.js): declared once, as `p{i}_{k}`, which every write it feeds
-    /// reads, so a mapped write does not make a counter per evaluation.
-    pub(super) fn counted(&mut self, i: u32, k: usize, f: String) -> String {
+    /// A development build's binding `k` of node `i`, element `e`, counted
+    /// (LLP 1079 D1, perf.js): declared once, named after `e`, which every
+    /// write it feeds reads, so a mapped write does not make a counter per
+    /// evaluation. A shared mount takes the site from its caller.
+    pub(super) fn counted(
+        &mut self,
+        i: u32,
+        e: &str,
+        k: usize,
+        f: String,
+        scope: &Scope,
+    ) -> String {
         if !self.site_attrs {
             return f;
         }
         let pf = self.uses.rt("pf");
-        let _ = write!(self.out, "const p{i}_{k}={pf}({i},{f});");
-        format!("p{i}_{k}")
+        let site = self.site_number(scope, i);
+        let name = format!("p{}_{k}", e.strip_prefix('e').unwrap_or(e));
+        let _ = write!(self.out, "const {name}={pf}({site},{f});");
+        name
     }
 
     pub(super) fn style_row(

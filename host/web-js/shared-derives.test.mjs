@@ -232,10 +232,8 @@ test('nested slot arms share mount code and keep each row and arm instance', asy
   for (const sites of [false, true]) {
     const traps = [];
     await pageFor(source, async (page, js) => {
-      if (!sites) {
-        expect(js.split('Only visible leaf').length - 1).toBeLessThanOrEqual(2);
-        for (let i = 0; i < layers; i++) expect(js.split(`"layer-${i}"`).length - 1).toBeLessThanOrEqual(2);
-      }
+      expect(js.split('Only visible leaf').length - 1).toBeLessThanOrEqual(2);
+      for (let i = 0; i < layers; i++) expect(js.split(`"layer-${i}"`).length - 1).toBeLessThanOrEqual(2);
       const leaf = page.getByTestId('leaf-9');
       expect(await leaf.getAttribute('aria-label')).toBe('row\0s0\0');
       const initial = await leaf.elementHandle();
@@ -309,7 +307,7 @@ component Suffix
   const reports = [];
   for (const sites of [false, true]) {
     await pageFor(source, async (page, js) => {
-      if (!sites) expect(js.split('"Row meter"')).toHaveLength(2);
+      expect(js.split('"Row meter"')).toHaveLength(2);
       expect(await page.getByLabel('Row meter').allTextContents()).toEqual([
         '(3)A[4]!', '(4)B1[5]!', '(5)C[6]!', '(6)A[7]!', '(7)B4[8]!', '(8)[9]!',
       ]);
@@ -468,7 +466,7 @@ component Card
   const traps = [];
   for (const sites of [false, true]) {
     await pageFor(source, async (page, js) => {
-      if (!sites) expect(js.split('"Shared numeric card"').length - 1).toBe(1);
+      expect(js.split('"Shared numeric card"').length - 1).toBe(1);
       const cards = page.getByLabel('Shared numeric card');
       const totals = ns => ns.map(n => `total ${n}again ${n}`);
       expect(await cards.allTextContents()).toEqual(totals([2, 6, 7, 5, 2]));
@@ -507,7 +505,7 @@ test('shared action code writes its own slot and reports the name of the failing
 `;
   for (const sites of [false, true]) {
     await pageFor(source, async (page, js) => {
-      expect(js.split('" results "').length - 1).toBe(sites ? 2 : 1);
+      expect(js.split('" results "').length - 1).toBe(1);
       await page.getByTestId('second').click();
       expect(await page.getByTestId('right').textContent()).toBe('Second results 2');
       expect(await page.getByTestId('left').textContent()).toBe('');
@@ -598,7 +596,7 @@ component Meter
   const reports = [];
   for (const sites of [false, true]) {
     await pageFor(source, async (page, js) => {
-      if (!sites) expect(js.split('"Slot meter"')).toHaveLength(2);
+      expect(js.split('"Slot meter"')).toHaveLength(2);
       expect(await page.getByLabel('Slot meter').allTextContents()).toEqual([
         'Before 2AAfter 2', 'Before 2BAgainAfter 2', 'Before 2CAfter 2',
       ]);

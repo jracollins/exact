@@ -213,6 +213,7 @@ impl Em<'_> {
     /// where every condition holds; otherwise `out` is left as written.
     pub(super) fn lower(
         &mut self,
+        i: u32,
         e: &str,
         class: &str,
         parts: &exact_web::host::template::Parts,
@@ -238,7 +239,7 @@ impl Em<'_> {
             props,
         } = arms;
         let key = crate::code::expression(self.plan, &key, scope, &mut self.uses)?;
-        let site = e.trim_start_matches('e');
+        let site = self.site_number(scope, i);
         let pick: String = lits
             .iter()
             .enumerate()

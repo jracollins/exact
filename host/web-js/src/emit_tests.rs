@@ -943,8 +943,12 @@ component Editor
         .map(|s| plan.str(s.name))
         .find(|s| s.starts_with("draft#"))
         .unwrap();
+    // Keyed by the panel element's `id`, whatever local name the mount gives it.
+    let keyed = format!(r#"$devSig({draft:?}+"@"+"#);
+    let at = dev.find(&keyed).unwrap_or_else(|| panic!("{dev}")) + keyed.len();
+    let element = &dev[at..].split('.').next().unwrap();
     assert!(
-        dev.contains(&format!(r#"$devSig({draft:?}+"@"+e"#)),
+        dev[at + element.len()..].starts_with(r#".getAttribute("id")"#),
         "{dev}"
     );
 }
