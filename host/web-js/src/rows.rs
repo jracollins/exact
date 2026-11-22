@@ -112,25 +112,48 @@ impl Em<'_> {
     }
 
     /// A bound paint fact for the CSS sibling-order rule. The expression is
-    /// pure; the same effect scope as its style owns this attribute.
-    pub(super) fn paint_binding(&mut self, kind: NodeType, b: &BindingsRow, e: &str, f: &str) {
+    /// pure; the same effect scope as its style owns this attribute. It and
+    /// the binding's own write read one getter (`share`, then named
+    /// `{e}_{k}`), so the binding's code is written once; the getter to use
+    /// for the write is returned.
+    pub(super) fn paint_binding(
+        &mut self,
+        kind: NodeType,
+        b: &BindingsRow,
+        e: &str,
+        f: String,
+        share: Option<usize>,
+    ) -> String {
         if !self.paint || kind.is_svg_element() || kind.is_metadata() {
-            return;
+            return f;
         }
-        if let Some((name, value)) = crate::paint::binding(self.plan, kind, b, |parser| {
+        let Some((name, value)) = crate::paint::binding(self.plan, kind, b, |parser| {
             parser.emit(self.plan, &mut self.uses)
-        }) {
-            let f = if b.kind == BindingKind::Style && b.id == StyleId::BackdropFilter as u16 {
-                format!("()=>{}(({f})(),false)", self.uses.rt("backdropValue"))
-            } else {
-                f.to_string()
-            };
-            let p = self.uses.rt("P");
-            let _ = write!(
-                self.out,
-                "{p}({e},\"{name}\",()=>{{const v=({f})();return {value}}});"
-            );
-        }
+        }) else {
+            return f;
+        };
+        let simple = f
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'$');
+        let f = match share {
+            Some(k) if !simple => {
+                let getter = format!("{e}_{k}");
+                let _ = write!(self.out, "const {getter}={f};");
+                getter
+            }
+            _ => f,
+        };
+        let read = if b.kind == BindingKind::Style && b.id == StyleId::BackdropFilter as u16 {
+            format!("()=>{}(({f})(),false)", self.uses.rt("backdropValue"))
+        } else {
+            f.clone()
+        };
+        let p = self.uses.rt("P");
+        let _ = write!(
+            self.out,
+            "{p}({e},\"{name}\",()=>{{const v=({read})();return {value}}});"
+        );
+        f
     }
 
     /// A development build's binding `k` of node `i`, element `e`, counted

@@ -1230,7 +1230,10 @@ impl Em<'_> {
                     .map_err(|x| format!("node {i}: {x}"))?;
                 self.counted(i, &e, k, f, scope)
             };
-            self.paint_binding(node_type, &b, &e, &f);
+            // A style row keeps its getter inline: a lowering may rewrite its
+            // writes, and a refused one is the unlowered build's byte for byte.
+            let share = (b.kind == BindingKind::Prop).then_some(k);
+            let f = self.paint_binding(node_type, &b, &e, f, share);
             match b.kind {
                 BindingKind::Prop if markdown && b.id == PropId::Text as u16 => {
                     self.markdown(i, &e, &f, plan.code(b.expr))
