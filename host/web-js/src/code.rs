@@ -1079,7 +1079,7 @@ impl Translator<'_> {
 }
 
 /// A string literal's length (quoted) from which a module constant holds it.
-const LONG_STRING: usize = 64;
+pub(crate) const LONG_STRING: usize = 64;
 
 /// A number as a JavaScript literal.
 pub fn number(n: f64) -> String {

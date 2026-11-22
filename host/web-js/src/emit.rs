@@ -477,7 +477,7 @@ pub fn emit(plan: &Plan, site_attrs: bool, dev_reload: bool) -> Result<Output, S
         let _ = write!(
             body,
             "$symbols({});",
-            crate::symbols::table(plan, em.symbols.1)
+            crate::symbols::table(plan, em.symbols.1, &em.uses.shared)
         );
     }
     if paint {
@@ -1036,7 +1036,7 @@ impl Em<'_> {
         // Inside a mount, `data-site` is the caller's site plus this node's offset.
         let site = (self.next_local_element.is_some() || scope.capture_sites)
             .then(|| format!("\"\"+({})", self.site_number(scope, i)));
-        let attrs_js = attrs_object(&attrs, site.as_deref(), scope);
+        let attrs_js = attrs_object(&attrs, site.as_deref(), scope, &mut self.uses);
         let text = content
             .map(|t| scope.operand(serde_json::to_string(&t).unwrap()))
             .unwrap_or("0".into());

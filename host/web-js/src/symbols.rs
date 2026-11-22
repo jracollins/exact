@@ -44,9 +44,29 @@ fn role(name: &str, sf: bool) -> Vec<String> {
 
 /// The plan's table: its icon tokens, by name and by SF Symbol (those come
 /// first, as an icon's `sf` does before a role's Apple name), and, when a
-/// source is bound, each role the plan's strings name.
-pub(crate) fn table(plan: &Plan, bound: bool) -> String {
+/// source is bound, each role the plan's strings name. An icon whose source
+/// form the module already holds as a constant (`shared`, value to name: a
+/// literal source, `attrs_object` and code.rs `Opcode::Str`) is that
+/// constant, which symbols.js reads as the form it is, so its path is written
+/// once.
+pub(crate) fn table(
+    plan: &Plan,
+    bound: bool,
+    shared: &std::collections::BTreeMap<String, String>,
+) -> String {
     let s = |id: u32| plan.strings.get(id as usize).unwrap_or("");
+    let forms: Vec<(String, &String)> = shared
+        .iter()
+        .filter_map(|(json, name)| Some((serde_json::from_str::<String>(json).ok()?, name)))
+        .collect();
+    let form_of = |icon: &exact_kernel::Icon| {
+        forms.iter().find_map(|(text, name)| {
+            let parsed = text
+                .strip_prefix("symbol:")
+                .and_then(exact_kernel::Icon::parse);
+            (parsed.as_ref() == Some(icon)).then_some(*name)
+        })
+    };
     let mut out: Vec<String> = Vec::new();
     for i in &plan.icons {
         // The row through its one reader, which strips an even-odd icon's
@@ -58,23 +78,13 @@ pub(crate) fn table(plan: &Plan, bound: bool) -> String {
             "" => ("", icon.svg),
             path => (path, ""),
         };
-        out.push(entry(
-            s(i.name.0),
-            path,
-            true,
-            icon.view_box,
-            file,
-            icon.even_odd,
-        ));
+        let one = |name: &str| match form_of(&icon) {
+            Some(constant) => format!("{}:{constant}", serde_json::to_string(name).unwrap()),
+            None => entry(name, path, true, icon.view_box, file, icon.even_odd),
+        };
+        out.push(one(s(i.name.0)));
         if !icon.sf.is_empty() {
-            out.push(entry(
-                &format!("sf/{}", icon.sf),
-                path,
-                true,
-                icon.view_box,
-                file,
-                icon.even_odd,
-            ));
+            out.push(one(&format!("sf/{}", icon.sf)));
         }
     }
     if bound {
@@ -132,7 +142,7 @@ mod tests {
             "winding:M0 0h1Z",
             "icons/odd.svg",
         );
-        let t = table(&b.finish().unwrap(), false);
+        let t = table(&b.finish().unwrap(), false, &Default::default());
         assert!(
             t.contains(r#""icon.ring":["M2 2H22V22H2Z M8 8H16V16H8Z",1,"0 0 24 24","",1]"#),
             "{t}"

@@ -58,8 +58,12 @@ const iconForm = name => {
 const draw = (e, name) => {
   image(e);
   // A form that is no icon draws nothing: no path, viewBox or rule.
-  const form = name.startsWith("icon|") ? iconForm(name) : undefined;
-  const [path, filled, box, file, evenOdd] = form === undefined ? (Object.hasOwn(Table, name) ? Table[name] : [""]) : form ?? ["", 0, "", "", 0];
+  // A table's icon entry may be the module's constant of its source form (symbols.rs
+  // `table`: a literal source's, written once), read as that form.
+  const held = Object.hasOwn(Table, name) ? Table[name] : undefined;
+  const written = typeof held === "string" ? held.slice(7) : name;
+  const form = written.startsWith("icon|") ? iconForm(written) : undefined;
+  const [path, filled, box, file, evenOdd] = form === undefined ? held ?? [""] : form ?? ["", 0, "", "", 0];
   e.toggleAttribute("data-symbol-file", !!file);
   // A file shown as written: no path, viewBox, rule or mask of a path drawn before.
   if (file) {
