@@ -143,7 +143,7 @@ cd exact
 bun scripts/exact.mjs setup
 ```
 
-`setup` provisions the rest once: pinned Rust toolchains and targets, `wasm-bindgen`, Binaryen (`~/.cache/exact/binaryen`), Bun dependencies, Playwright's Chromium (`CHROME` overrides it), offline crate caches, and attested Hermes bundles for TypeScript apps on native hosts. Run `bun scripts/exact.mjs setup --check` at any time to check prerequisites without changing your machine.
+`setup` provisions the rest once: pinned Rust toolchains and targets, `wasm-bindgen`, Binaryen (`~/.cache/exact/binaryen`), Bun dependencies, Playwright's Chromium (`CHROME` overrides it), offline crate caches, and attested Hermes bundles for TypeScript apps on native hosts. It ends by building Exact's compilers optimised for this checkout (`~/.cache/exact/tools`), which every check, build and dev loop then runs; after a `git pull` changes them, the scripts say so and run the debug build until `setup` runs again. Run `bun scripts/exact.mjs setup --check` at any time to check prerequisites without changing your machine.
 
 ### 3. Let a coding agent build your first app
 

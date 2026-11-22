@@ -54,7 +54,7 @@ import { grantAdvice } from './grant-advice.mjs';
 import { checkoutPath, linkCheckout } from './paths.mjs';
 import { installedFileDependencies } from './file-dependencies.mjs';
 import { addOutside, installIn, outsideSpecifier } from './package-manager.mjs';
-import { builtContract, compilerCargo, contractTool, hostTriple, launch, prebuiltWebTools, rustMissing } from './tools.mjs';
+import { builtContract, compilerCargo, contractTool, hostTriple, keepForSetup, launch, prebuiltWebTools, rustMissing } from './tools.mjs';
 export { grantAdvice, grantLines } from './grant-advice.mjs';
 const { cargoEnvironment, appleExecutableName, HERMES_INSTALLER, hermesBundle, hermesTarget, pathFrom, readManifest, resolveApp, WEB_TOOLCHAIN, webToolchainEnv } = await import('./app.mjs');
 const { applyPattern, createApp, createGame, patternList, rustApp, UNCACHED_CRATES, wireSnapback } = await import('../game/new.mjs');
@@ -418,6 +418,8 @@ export async function setup({check = false, platform = null, device = false, app
   const missing = report.filter(row => row.required && !row.ok);
   if (missing.length) throw new Error(`${missing.map(row => row.name).join(', ')} ${missing.length === 1 ? 'is' : 'are'} missing or differ; run exact setup (it installs what it can and names the rest)`);
   if (prebuilt) { console.log('Web tools ready for this app.'); return; }
+  // The compilers every check, build and dev loop runs, optimised, kept for this checkout's sources (LLP 1174 D5).
+  if (!rustMissing()) console.log(keepForSetup({ build: !check }));
   for (const failure of gameFailures) console.error(`exact setup: ${failure}`);
   // "Ready" is said only of what is: a row some apps need is named with the apps it holds back.
   const needed = [...report.filter(row => !row.ok).map(row => `${row.need} (${row.name})`), ...(gameFailures.length ? ['games (the steps named above)'] : [])];
@@ -635,8 +637,8 @@ function prebuildCompiler() {
   if (!existsSync(COMPILER)) console.log(`\nBuilding the Contract compiler in the background (pid ${child.pid}), so \`contract\` answers at once when you need it.`);
 }
 
-/** `exact contract …` — this checkout's compiler, from anywhere (LLP 1086 D4), in LLP 1174 D5's order: its debug build
- * (as the guides use it) while fresh, a tool set's, or Cargo: the pinned toolchain whatever rustup would pick from the
+/** `exact contract …` — this checkout's compiler, from anywhere (LLP 1086 D4), in LLP 1174 D5's order: a tool set's
+ * built here, its debug build (as the guides use it) while fresh, or Cargo: the pinned toolchain whatever rustup would pick from the
  * caller's directory, in exact2's own target/, never an inherited one (an app's, or another checkout's). */
 export async function contract(args, env = process.env) {
   // `build --json` is one JSON array on stdout and nothing on stderr: the compiler's diagnostics, then app.ts's.

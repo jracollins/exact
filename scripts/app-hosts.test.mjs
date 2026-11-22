@@ -350,9 +350,12 @@ test('web setup installs its wasm tools without native or game provisioning and 
   mkdirSync(library, { recursive: true });
   for (const file of ['Cargo.toml', 'Cargo.lock']) writeFileSync(resolve(library, file), '');
   mkdirSync(resolve(scratch, 'lib/rustlib/wasm32-unknown-unknown'), { recursive: true });
-  const saved = { CHROME: process.env.CHROME, CARGO_HOME: process.env.CARGO_HOME, PATH: process.env.PATH }, calls = [];
+  const saved = { CHROME: process.env.CHROME, CARGO_HOME: process.env.CARGO_HOME, PATH: process.env.PATH, HOME: process.env.HOME, RUSTUP_HOME: process.env.RUSTUP_HOME }, calls = [];
   process.env.CHROME = process.execPath;
   process.env.CARGO_HOME = scratch;
+  // A machine with Rust and no tool set kept: setup ends by keeping one.
+  process.env.RUSTUP_HOME = saved.RUSTUP_HOME ?? resolve(saved.HOME, '.rustup');
+  process.env.HOME = scratch;
   let bound = false, optimized = false;
   const log = spyOn(console, 'log').mockImplementation(() => {});
   const warn = spyOn(console, 'error').mockImplementation(() => {});
@@ -398,6 +401,7 @@ test('web setup installs its wasm tools without native or game provisioning and 
         assert.deepEqual(installs.slice(7), [
           [process.execPath, 'install', '--frozen-lockfile'],
           ['cargo', `+${pin.channel}`, 'fetch', '--locked', '--manifest-path', resolve(root, 'Cargo.toml')],
+          [process.execPath, resolve(root, 'scripts/tools.mjs'), 'keep'],
         ]);
       }
       assert.ok(probes.some(call => call.includes('--offline')), 'the final report checks the locked crates');

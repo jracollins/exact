@@ -212,7 +212,8 @@ test('every process the gallery starts, a child of its generator or its builder 
   // ('build, res only': its page gone with only the response's close, as under Bun on a handed-off socket.)
   for (const [stage, by] of [['generate', null], ['build', 'req'], ['build', 'res']]) {
     const s = standIns(stage);
-    const loop = galleryLoop({ app: { dir: join(s.dir, 'app'), id: `life-${stage}` }, root: join(s.dir, 'root'), appDist: join(s.dir, 'dist'), env: { ...process.env, CARGO_TARGET_DIR: join(s.dir, 'target') }, client: () => '', log: () => {}, idleMs: 200 });
+    // EXACT_TOOLS=local: the stand-in compiler, not a tool set this machine kept.
+    const loop = galleryLoop({ app: { dir: join(s.dir, 'app'), id: `life-${stage}` }, root: join(s.dir, 'root'), appDist: join(s.dir, 'dist'), env: { ...process.env, CARGO_TARGET_DIR: join(s.dir, 'target'), EXACT_TOOLS: 'local' }, client: () => '', log: () => {}, idleMs: 200 });
     rmSync(loop.cache, { recursive: true, force: true });
     const req = fakeReq(), res = fakeRes();
     await loop.handle(req, res, new URL('http://x/__dev/gallery/stream'));
@@ -237,7 +238,7 @@ test("an inspect table asked with no page of the gallery open is a process of th
   writeFileSync(join(s.dir, 'table'), `#!/bin/sh\nsleep 30 & echo $! >> ${pids}; echo $$ >> ${pids}; sleep 30\n`, { mode: 0o755 });
   // (A quiet period longer than a loaded machine takes from the table writing its pids to the check that they run:
   // at 200 ms the gallery could already have stopped them, 1 run in 5 on main.)
-  const loop = galleryLoop({ app: { dir: join(s.dir, 'app'), id: 'life-table' }, root: join(s.dir, 'root'), appDist: join(s.dir, 'dist'), env: { ...process.env, CARGO_TARGET_DIR: join(s.dir, 'target') }, client: () => '', log: () => {}, idleMs: 3000, tableTool: () => ({ cmd: join(s.dir, 'table'), pre: [] }) });
+  const loop = galleryLoop({ app: { dir: join(s.dir, 'app'), id: 'life-table' }, root: join(s.dir, 'root'), appDist: join(s.dir, 'dist'), env: { ...process.env, CARGO_TARGET_DIR: join(s.dir, 'target'), EXACT_TOOLS: 'local' }, client: () => '', log: () => {}, idleMs: 3000, tableTool: () => ({ cmd: join(s.dir, 'table'), pre: [] }) });
   rmSync(loop.cache, { recursive: true, force: true });
   mkdirSync(join(loop.cache, 'dist'), { recursive: true });
   writeFileSync(join(loop.cache, 'dist', 'app.plan'), 'a plan');

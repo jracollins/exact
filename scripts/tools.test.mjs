@@ -3,12 +3,12 @@ import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { digest, lockClosure, workspaceManifest } from './kept.mjs';
 import { cargoOnPath } from './cargo-check.mjs';
-import { ROOT, RustMissing, fetchToolSet, fromSet, fromSets, hostTriple, publishToolSet, publishWatchedTip, readToolManifest, rustMissing } from './tools.mjs';
+import { ROOT, RustMissing, builtContract, fetchToolSet, fromSet, fromSets, hostTriple, keepForSetup, keptOrOwn, publishToolSet, publishWatchedTip, readToolManifest, rustMissing } from './tools.mjs';
 import { DirectoryOrigin, HttpsOrigin, blobPath } from './origin.mjs';
 import { offlineMiss } from './filesystem.mjs';
 
@@ -220,6 +220,44 @@ test('when a cached compiler disappears, the next matching set supplies it', () 
     assert.match(new RustMissing('contract', m.env).message, /tool set built at bbbbbbbbbbbb is missing contract/);
   } finally { m.done(); }
 });
+
+test('a matching set built here answers before a fresh debug build; EXACT_TOOLS=local, or no set that matches, takes the build', () => {
+  const m = machine([{ source: 'built', inputs: ours, commit: 'a'.repeat(40) }], { rust: true });
+  const miss = machine([{ source: 'built', inputs: [ours[0], ['contract/syntax/src', 'f'.repeat(64)]], commit: 'b'.repeat(40) }], { rust: true });
+  try {
+    // A debug build whose one source is older than it: fresh.
+    const own = resolve(m.env.HOME, 'debug/contract'), source = resolve(m.env.HOME, 'main.rs'), built = Date.now() / 1000 + 10;
+    mkdirSync(resolve(m.env.HOME, 'debug'));
+    writeFileSync(source, ''); writeFileSync(own, ''); writeFileSync(`${own}.d`, `${own}: ${source}\n`);
+    utimesSync(own, built, built);
+    const set = resolve(m.env.HOME, '.cache/exact/tools', hostTriple(), 'set0', 'contract'), local = { ...m.env, EXACT_TOOLS: 'local' };
+    assert.equal(keptOrOwn('contract', own, m.env)?.path, set);
+    assert.equal(builtContract(m.env)?.cmd, set);
+    assert.equal(keptOrOwn('contract', own, local)?.path, own);
+    assert.equal(keptOrOwn('contract', own, miss.env)?.path, own);
+    assert.equal(keptOrOwn('contract', own, miss.env)?.set, null);
+    // Without a fresh build, the opt-out still takes the set, and a miss leaves Cargo to build it.
+    rmSync(own);
+    assert.equal(keptOrOwn('contract', own, local)?.path, set);
+    assert.equal(keptOrOwn('contract', own, miss.env), null);
+  } finally { m.done(); miss.done(); }
+}, 60000);
+
+test('setup keeps no set where one matches, and its check only says whether one does', () => {
+  const m = machine([{ source: 'built', inputs: ours, commit: 'a'.repeat(40) }], { rust: true });
+  try {
+    assert.match(keepForSetup({ build: false, env: m.env }), /no kept tool set matches/);
+    const dir = resolve(m.env.HOME, '.cache/exact/tools', hostTriple(), 'set0'), receipt = resolve(dir, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(receipt, 'utf8'));
+    for (const file of ['exact-web-js', 'exact-filesystem', 'markdown.wasm', 'motion.wasm', 'markup-editor.wasm', 'textflow.wasm']) {
+      writeFileSync(resolve(dir, file), '');
+      manifest.products[file] = { ...manifest.products.contract, file };
+    }
+    writeFileSync(receipt, JSON.stringify(manifest));
+    assert.match(keepForSetup({ env: m.env }), /kept tool set matches this checkout/);
+    assert.match(keepForSetup({ env: { ...m.env, EXACT_TOOLS: 'local' } }), /EXACT_TOOLS=local/);
+  } finally { m.done(); }
+}, 60000);
 
 test('web setup accepts a complete matching tool set for a Contract app and keeps the source requirements for a Rust app', () => {
   const m = machine([{ source: 'built', inputs: ours, commit: 'a'.repeat(40) }], { rust: false });

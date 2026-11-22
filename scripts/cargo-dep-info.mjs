@@ -1,7 +1,8 @@
 // Cargo's exact unit dep-info, including the nightly's copied products.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { EXE } from './paths.mjs';
+// A cycle (tools.mjs imports this module): neither calls the other while it loads.
+import { builtContract } from './tools.mjs';
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { existsSync, lstatSync, mkdirSync, statSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -586,7 +587,6 @@ export function fresh(product, dep, also = []) {
 }
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const CONTRACT = resolve(ROOT, 'target/debug', `contract${EXE}`);
 
 const bindingRecords = stdout => stdout.split('\n').flatMap(line => {
   const match = /^cargo::?metadata=exact-rust-(shapes|modules)=(.+)$/.exec(line);
@@ -619,8 +619,8 @@ export function refreshRustBindings(output, env = process.env, packages = null) 
   for (const record of records) {
     if (packages && !packages.has(resolve(record.package))) continue;
     const path = resolve(output, output.endsWith('stdout') ? '../../out' : '../out', `${record.kind}.rs`);
-    const built = freshCompiler(CONTRACT);
-    const run = command => spawnSync(built ? CONTRACT : 'cargo', built ? [command, record.source]
+    const built = builtContract(env)?.cmd;
+    const run = command => spawnSync(built ?? 'cargo', built ? [command, record.source]
       : ['run', '-q', '-p', 'contract', '--bin', 'contract', '--', command, record.source], {
       cwd: ROOT, env: { ...env, CARGO_TARGET_DIR: resolve(ROOT, 'target'), EXACT_ROOT: ROOT },
       encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,

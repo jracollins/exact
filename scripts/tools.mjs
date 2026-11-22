@@ -150,9 +150,34 @@ export function fetchedTool(name, env = process.env, download = true) {
   return null;
 }
 
-/** The set D5's order takes product `name` from, after this checkout's own fresh build: one built here, else (where a
- * kept product does not answer first) a fetched one where that is allowed. */
+/** The set D5's order takes product `name` from: one built here, else (where a kept product does not answer first) a
+ * fetched one where that is allowed. */
 export const fromSets = (name, env = process.env, download = true) => fromSet(name, 'built', env) ?? fetchedTool(name, env, download);
+
+/** Product `name` from a set built on this machine whose inputs are this checkout's bytes, else `own`, this checkout's
+ * build of it, while fresh: `{ path, set }`, `set` null for `own`, or null. The set comes first because it is the same
+ * sources at `host-dev`, several times faster than the debug build on a large app. Where none matches, `say` notes it
+ * once on stderr with how to keep one. `EXACT_TOOLS=local` puts `own` first and notes nothing, for work on the tools
+ * themselves, which wants the debug build's assertions (D5). */
+export function keptOrOwn(name, own, env = process.env, say = true) {
+  const fresh = () => (freshCompiler(own) ? { path: own, set: null } : null);
+  if (env.EXACT_TOOLS === 'local') return fresh() ?? fromSet(name, 'built', env);
+  const kept = fromSet(name, 'built', env);
+  if (!kept && say) noteNoSet(name, env);
+  return kept ?? fresh();
+}
+
+let noted = false;
+/** Says, once a process, that no set kept here matches this checkout, so its debug build runs, and why: what differs
+ * from the newest set, as after a pull. */
+function noteNoSet(name, env) {
+  if (noted || rustMissing(env)) return;
+  noted = true;
+  const newest = sets(env).find(set => set.manifest.source === 'built' && set.manifest.products?.[name]);
+  const at = newest && differs(newest.manifest.products[name]);
+  const why = at ? `${at} differs from the newest, built at ${short(newest.manifest.commit)}` : 'none is kept on this machine';
+  console.error(`tools: no optimised tool set matches this checkout (${why}), so its debug build runs, several times slower on a large app; \`bun ${resolve(ROOT, 'scripts/exact.mjs')} setup\` keeps one for these sources (EXACT_TOOLS=local takes the debug build without this note)`);
+}
 
 /** Thrown where product `name` would need Cargo and Rust is missing: says why no set matched, the newest set's commit
  * (and how to check it out, when the tree is clean), then how to install Rust (D5). Its message is one
@@ -186,9 +211,10 @@ export class RustMissing extends Error {
 }
 
 const CONTRACT = resolve(ROOT, 'target/debug', `contract${EXE}`);
-/** The Contract compiler built already, to `launch`: this checkout's fresh debug build or a matching tool set's. */
-export function builtContract(env = process.env) {
-  const path = freshCompiler(CONTRACT) ? CONTRACT : fromSets('contract', env)?.path;
+/** The Contract compiler built already, to `launch`: a matching set's built here or this checkout's fresh debug build
+ * (`keptOrOwn`), else a fetched set's where one may run. */
+export function builtContract(env = process.env, say = true) {
+  const path = (keptOrOwn('contract', CONTRACT, env, say) ?? fetchedTool('contract', env))?.path;
   return path ? launch(path, [], undefined, env) : null;
 }
 
@@ -204,7 +230,7 @@ export function compilerCargo(verb, env = process.env) {
 /** Select a fresh Contract compiler, building with the pinned Cargo when needed (D5).
  * A Rust-less machine receives the diagnostic in the form requested by the caller. */
 export function contractTool({ env = process.env, json = false, file = '' } = {}) {
-  const built = builtContract(env);
+  const built = builtContract(env, !json);
   if (built) return built;
   if (rustMissing(env)) { new RustMissing('contract', env).say(json, file); return null; }
   if (!existsSync(CONTRACT)) console.error('exact contract: building the Contract compiler once (about a minute on a cold checkout; `exact new` starts it in the background)…');
@@ -383,6 +409,21 @@ async function keep(triple = hostTriple()) {
   console.log(`tools: kept the set for ${short(commit)} in ${entry.replace(homedir(), '~')}`);
   for (const [name, product] of Object.entries(products)) console.log(`  ${name}: ${(product.size / 1e6).toFixed(1)} MB, ${product.inputs.length} inputs`);
   return { dir: entry, manifest };
+}
+
+/** Setup's last step (D5): keeps this checkout's tool set, unless one kept already matches, in a child, so a failure
+ * (an uncommitted input, say) is named without failing setup. With `build` false (`setup --check`) it only says
+ * whether one matches. Returns the line setup prints. */
+export function keepForSetup({ build = true, env = process.env } = {}) {
+  if (env.EXACT_TOOLS === 'local') return 'tools: EXACT_TOOLS=local, so scripts run this checkout\'s debug build and setup keeps no tool set';
+  if (TOOL_FILES.every(name => fromSet(name, 'built', env))) return 'tools: the kept tool set matches this checkout, so checks, builds and the dev loop run its optimised compilers';
+  if (!build) return `tools: no kept tool set matches this checkout, so scripts run its debug build; \`bun ${resolve(ROOT, 'scripts/exact.mjs')} setup\` keeps one`;
+  console.log('bun scripts/tools.mjs keep (the optimised compilers that checks, builds and the dev loop run)');
+  const started = Date.now();
+  const kept = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'keep'], { cwd: ROOT, env, stdio: 'inherit' });
+  const took = Math.round((Date.now() - started) / 1000);
+  return kept.status === 0 ? `tools: kept the optimised tool set for this checkout in ${took} s; checks, builds and the dev loop run it`
+    : 'tools: no tool set was kept (above), so scripts run this checkout\'s debug build';
 }
 
 /** Authenticate before using any path or input named by a remote manifest (LLP 1174 D4.2). */
@@ -762,7 +803,8 @@ const USAGE = `usage: bun scripts/tools.mjs keep [--target <triple>]
 keep  build this checkout's tool set (the Contract compiler, the web compiler, the
       filesystem helper and the web's four leaf modules) from its committed sources, and keep it in
       ~/.cache/exact/tools/<triple>/, where a checkout with the same input bytes
-      takes it in place of building with Rust (LLP 1174). On Apple Silicon,
+      takes it in place of its own debug build or of building with Rust (LLP 1174);
+      EXACT_TOOLS=local takes the checkout's fresh debug build first. On Apple Silicon,
       --target x86_64-unknown-linux-gnu builds a Linux set with Zig for glibc 2.31 or later.
 publish  sign and publish this revision’s tool set, or record its commit against a matching published set.
          --target x86_64-unknown-linux-gnu runs the Linux executables on expo-build-1000

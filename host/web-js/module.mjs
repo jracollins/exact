@@ -21,7 +21,7 @@ import { SETUP_FETCHES, withHostDeployment } from '../../scripts/filesystem.mjs'
 import { replaceBuild } from '../web/serve.mjs';
 import { proofInputs } from '../../game/inputs.mjs';
 import { keptProducts } from '../../scripts/kept.mjs';
-import { RustMissing, fromSet, fromSets, fetchedTool, launch, rustMissing, freshCompiler } from '../../scripts/tools.mjs';
+import { RustMissing, fromSet, fromSets, fetchedTool, keptOrOwn, launch, rustMissing, freshCompiler } from '../../scripts/tools.mjs';
 import { EXE } from '../../scripts/paths.mjs';
 export { EXE };
 import { buildScriptDir, crateDir, depInfoOf, fresh as cargoFresh, refreshCargoRustBindings } from '../../scripts/cargo-dep-info.mjs';
@@ -591,10 +591,10 @@ export const withRuntimeStamp = (text, files) => text.replace('"exact-runtime-un
 export const withoutDev = (text) => text.replace(/^[ \t]*\/\/ dev-only \{.*\n[\s\S]*?^[ \t]*\/\/ dev-only \}.*\n/gm, '');
 
 /** The plan-to-JavaScript compiler (`exact-web-js`) to `launch`, in LLP 1174
- * D5's order: its binary when nothing it was built from changed, a tool set's
- * built on this machine, one kept for the machine, a fetched set's where one
- * may run, or `cargo run`, whose binary `done()` keeps. Throws `RustMissing`
- * where only Cargo could answer and Rust is missing. */
+ * D5's order: a tool set's built on this machine or its binary when nothing it
+ * was built from changed (`keptOrOwn`), one kept for the machine, a fetched
+ * set's where one may run, or `cargo run`, whose binary `done()` keeps. Throws
+ * `RustMissing` where only Cargo could answer and Rust is missing. */
 const COMPILER = resolve(TARGET_DIR, `debug/exact-web-js${EXE}`);
 const compilerKept = () => kept({ crate: 'exact-web-js', product: COMPILER, depInfo: depInfoOf(COMPILER), group: ['debug'], buildDirs: [resolve(TARGET_DIR, 'debug/build')], stamp: resolve(MODULES, 'kept', 'exact-web-js.json') });
 export function webCompiler() {
@@ -604,8 +604,7 @@ export function webCompiler() {
   // (the Bluesky clone: 1.2 s, not 11.8).
   const fast = process.env.EXACT_WEB_COMPILER;
   if (fast && freshCompiler(fast)) return launch(fast);
-  if (freshCompiler(COMPILER)) return launch(COMPILER);
-  const built = fromSet('exact-web-js', 'built');
+  const built = keptOrOwn('exact-web-js', COMPILER);
   if (built) return launch(built.path);
   const missing = rustMissing(), at = compilerKept();
   const taken = missing ? null : at.find();
@@ -617,11 +616,12 @@ export function webCompiler() {
   return launch('cargo', ['run', '-q', '-p', 'exact-web-js', '--'], () => at.keep(started));
 }
 /** The tool set `webCompiler` takes the compiler from, when it would take it from one (null when this checkout's
- * own build is fresh, or no set matches): the web build then reads the set's record in place of Cargo's (LLP 1174 D5). */
+ * own build answers, or no set matches): the web build then reads the set's record in place of Cargo's (LLP 1174 D5). */
 export function compilerSet() {
   const fast = process.env.EXACT_WEB_COMPILER;
-  if ((fast && freshCompiler(fast)) || freshCompiler(COMPILER)) return null;
-  return fromSets('exact-web-js')?.set ?? null;
+  if (fast && freshCompiler(fast)) return null;
+  const built = keptOrOwn('exact-web-js', COMPILER);
+  return built ? built.set : fetchedTool('exact-web-js')?.set ?? null;
 }
 
 /** Everything an app's web build shares, compiled where it is not yet and
