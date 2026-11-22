@@ -51,7 +51,8 @@ export const mediaPiece = () => Glue;
 export function media(e, attrs) {
   if (typeof requestAnimationFrame !== "function" || globalThis.__exactRender) return;
   const props = {};
-  for (const k in attrs) if (!k.startsWith("data-")) props[k] = BOOL.has(k) ? "true" : attrs[k];
+  // `F` and `T` are `data-` attributes by their short names (tree.js `SHORT`).
+  for (const k in attrs) if (!k.startsWith("data-") && k !== "F" && k !== "T") props[k] = BOOL.has(k) ? "true" : attrs[k];
   e.$media = { retired: false, app: null, poster: attrs["data-app-poster"] ?? null, command: (name, seconds) => command(e, name, seconds) };
   e.exactMedia = { props, handlers: [] };
   if (attrs["data-app-src"]) appSource(e, attrs["data-app-src"]);

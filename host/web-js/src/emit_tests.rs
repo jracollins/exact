@@ -1543,3 +1543,19 @@ fn a_conditional_with_expression_arms_is_a_conditional_expression() {
     assert!(js.contains(r#"(s_0()?"a":((s_1()>2)?"b":"c"))"#), "{js}");
     assert!(!js.contains("break L"), "{js}");
 }
+
+/// `data-exact-f` and `data-exact-text` take their short names in `h`'s
+/// attributes (tree.js `SHORT`), where they stood.
+#[test]
+fn the_commonest_attributes_take_short_names() {
+    let plan = contract::compile(
+        "component App\n  view\n    column\n      text \"a\" position=\"relative\"\n",
+    )
+    .unwrap();
+    let js = crate::emit::emit(&plan, false, false).unwrap().js;
+    assert!(js.contains(r#"{F:"#) && js.contains(r#"T:""}"#), "{js}");
+    assert!(
+        !js.contains("\"data-exact-f\"") && !js.contains("\"data-exact-text\""),
+        "{js}"
+    );
+}

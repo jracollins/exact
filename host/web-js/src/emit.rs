@@ -130,6 +130,10 @@ pub fn value_js(v: &Value) -> String {
     }
 }
 
+/// The attributes nearly every element has, by the short names `h` takes for
+/// them (tree.js `SHORT`), in the same place among its attributes.
+const SHORT: &[(&str, &str)] = &[("F", "data-exact-f"), ("T", "data-exact-text")];
+
 struct Em<'a> {
     plan: &'a Plan,
     sites: &'a Sites,
@@ -1040,14 +1044,22 @@ impl Em<'_> {
                 "{{{}}}",
                 attrs
                     .iter()
-                    .map(|(k, v)| format!(
-                        "{}:{}",
-                        serde_json::to_string(k).unwrap(),
-                        match &site {
+                    .map(|(k, v)| {
+                        let value = match &site {
                             Some(site) if k == "data-site" => site.clone(),
+                            // tree.js writes a number's text, the attribute's.
+                            _ if k == "data-exact-f"
+                                && v.parse::<u32>().is_ok_and(|n| n.to_string() == *v) =>
+                            {
+                                scope.operand(v.clone())
+                            }
                             _ => scope.operand(serde_json::to_string(v).unwrap()),
+                        };
+                        match SHORT.iter().find(|(_, long)| long == k) {
+                            Some((short, _)) => format!("{short}:{value}"),
+                            None => format!("{}:{value}", serde_json::to_string(k).unwrap()),
                         }
-                    ))
+                    })
                     .collect::<Vec<_>>()
                     .join(",")
             )

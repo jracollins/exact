@@ -29,13 +29,15 @@ export function h(p, tag, cls, attrs, text, ns) {
   if (cls !== 0) e.setAttribute('class', 'c' + cls);
   let bits = 0;
   if (attrs) {
-    for (const k in attrs)
-      if (NOT_DOM.test(k)) e['$' + k] = attrs[k];
-      else if (k === 'autofocus') autofocusProp(e, attrs[k] !== 'false');
+    for (const a in attrs) {
+      const k = SHORT[a] ?? a;
+      if (NOT_DOM.test(k)) e['$' + k] = attrs[a];
+      else if (k === 'autofocus') autofocusProp(e, attrs[a] !== 'false');
       else {
-        e.setAttribute(k, rel(k, attrs[k]));
-        if (k === 'data-exact-f' || k.startsWith('data-exact-f-')) bits |= Number(attrs[k]);
+        e.setAttribute(k, rel(k, attrs[a]));
+        if (k === 'data-exact-f' || k.startsWith('data-exact-f-')) bits |= Number(attrs[a]);
       }
+    }
     if (tag === 'a') Links?.made(e, attrs);
     if ('data-scrolldocument' in attrs) Docs.add(e);
     if (tag === 'img') Hooks.image?.(e);
@@ -107,8 +109,8 @@ function adopt(p, tag, cls, attrs) {
   if (cls !== 0 && e.getAttribute('class') !== 'c' + cls) e.setAttribute('class', 'c' + cls);
   if (attrs) {
     const rendered = Links && tag === 'a' ? e.getAttribute('rel') : null;
-    for (const k in attrs) {
-      const v = rel(k, attrs[k]);
+    for (const a in attrs) {
+      const k = SHORT[a] ?? a, v = rel(k, attrs[a]);
       if (NOT_DOM.test(k)) e['$' + k] = v;
       else if (k === 'autofocus') autofocusProp(e, v !== 'false');
       else if (e.getAttribute(k) !== v) e.setAttribute(k, v);
@@ -132,6 +134,8 @@ const BOOL =
   // LLP 1020.002 Q4).
   NOT_DOM =
     /^(partition|appleAllowsBackForwardNavigationGestures|appleAllowsMagnification|appleInactiveSchedulingPolicy)$/i;
+/** The attributes nearly every element has, by the short names `h`'s attributes give them (emit.rs `SHORT`). */
+export const SHORT = { F: 'data-exact-f', T: 'data-exact-text' };
 /** A loaded piece's own handling of a prop (symbols.js's `src`): true when handled. */
 export const PropHooks = {};
 // Which field composes, for a piece loaded later (LLP 1114.007).
