@@ -40,8 +40,9 @@ pub(super) struct Checkpoint {
     /// Socket batches of earlier commits, not yet taken (LLP 1016.000 D7):
     /// a refusal takes back the batches staged after them.
     sockets: usize,
-    /// The root font size, and the window's app tuple (`setMode`).
-    root_font: (super::root_font::RootFont, f32, u32),
+    /// The root font size, the window's app tuple (`setMode`) and the
+    /// colour choices (`setToken`).
+    design: super::live::DesignSaved,
     /// Kept-answer lines made before this commit (`Keeping::refused`).
     refused: usize,
     /// Who each request and `then` is from (LLP 1133.023 D7).
@@ -120,11 +121,7 @@ impl<D: DataSource> Runner<D> {
             }),
             commands: self.commands.len(),
             sockets: self.sockets.len(),
-            root_font: (
-                self.root_font,
-                self.kernel.root_font_size(),
-                self.ids.theme.window,
-            ),
+            design: self.design_saved(),
             refused: self.keeping.refused.len(),
             origins: self.origins_saved(),
             refused_args: self.refused_saved(),
@@ -251,9 +248,7 @@ impl<D: DataSource> Runner<D> {
                 self.commands.truncate(c.commands);
                 // A refusal the restore undid is not said.
                 self.keeping.refused.truncate(c.refused);
-                self.root_font = c.root_font.0;
-                let _ = self.kernel.set_root_font_size(c.root_font.1);
-                self.ids.theme.window = c.root_font.2;
+                self.restore_design(c.design);
             }
         }
         self.refused_unsent.clear();

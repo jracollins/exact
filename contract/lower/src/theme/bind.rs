@@ -419,13 +419,28 @@ impl Sink for Lowering<'_, '_> {
                     .keeps(&folding.design, &e.name, e.role.as_deref(), e.kind)
             {
                 let slices: Vec<&str> = e.slices.iter().map(String::as_str).collect();
-                self.l.b.theme_token(
+                let id = self.l.b.theme_token(
                     &e.name,
                     e.role.as_deref().unwrap_or(""),
                     &e.value,
                     code,
                     &slices,
                 );
+                if e.role.is_some() {
+                    let source = folding
+                        .design
+                        .tokens
+                        .iter()
+                        .find(|t| t.name.value == e.name)
+                        .map(|t| t.value.value.trim());
+                    if let Some(source) = source.and_then(|s| {
+                        entries
+                            .iter()
+                            .find(|t| t.name == s && t.kind == forma::Kind::Color)
+                    }) {
+                        self.l.b.theme_alias(id, &source.name);
+                    }
+                }
             }
         }
     }

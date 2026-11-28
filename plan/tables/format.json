@@ -1091,6 +1091,11 @@
           "codec": "str"
         },
         {
+          "name": "alias",
+          "codec": "str",
+          "_comment": "The colour token a role aliases directly, or empty: a runtime override of that token (`setToken`) moves the role with it."
+        },
+        {
           "name": "value",
           "codec": "str"
         },

@@ -333,6 +333,15 @@ impl Lowerer<'_> {
             &self.declaration_arms,
             self.var_tokens.carried_rows(),
         );
+        let overrides = root.actions.iter().any(|action| {
+            ["setToken", "setTokens", "clearTokens"]
+                .iter()
+                .any(|name| contract_syntax::inline::commands(&action.body, name))
+        });
+        if overrides {
+            said.words
+                .extend(design.tokens.iter().map(|token| token.name.value.clone()));
+        }
         // D7's retention, left for the design server before the design is
         // folded, as it does not depend on the fold.
         // A component that isn't Contract reads its params outside the views:
@@ -390,6 +399,18 @@ impl Lowerer<'_> {
             crate::icons::mark_refused(design.icons.iter().map(|t| t.name.value.clone()));
             return exact_kernel::style::theme::declarations([]);
         };
+        if overrides {
+            for (token, decl) in folding.tokens.iter().zip(&folding.design.tokens) {
+                for name in &token.names {
+                    if token.role.is_none() || decl.value.value.trim() != name {
+                        self.token_dependents
+                            .entry(name.clone())
+                            .or_default()
+                            .push(token.name.clone());
+                    }
+                }
+            }
+        }
         if self.package_references(&folding, file) {
             return exact_kernel::style::theme::declarations([]);
         }

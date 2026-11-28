@@ -1,6 +1,10 @@
 //! A live batch or snapshot applied to the running app (LLP 1121 D13,
 //! stage 4): every token it carries set in one commit, no plan published.
 
+#[path = "overrides.rs"]
+mod overrides;
+pub(super) use overrides::{Colours, DesignSaved};
+
 use super::{DataSource, Runner, RunnerError};
 use crate::design::{self, Edit, Scrub};
 use exact_kernel::CommitReceipt;
@@ -9,6 +13,8 @@ use exact_kernel::CommitReceipt;
 #[derive(Debug, Default)]
 pub(crate) struct Live {
     pub(crate) admitted: bool,
+    pub(super) colours: std::rc::Rc<Colours>,
+    pub(super) roles_changed: bool,
     scrubbed: Option<Scrub>,
     /// The runs whose frames a later run's has followed: theirs are older.
     retired: Vec<String>,

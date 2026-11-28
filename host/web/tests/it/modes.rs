@@ -66,3 +66,16 @@ fn a_boundary_writes_its_inherited_token_text_in_its_own_tuple() {
         created(&batch, "plain")
     );
 }
+
+#[test]
+fn a_token_command_updates_the_role_sheet_in_the_press_batch() {
+    let plan = contract::compile("theme\n  brand = \"#112233\"\n  AccentColor = \"brand\"\n\ncomponent App\n  action pick\n    setToken(\"brand\", \"#ff0000\")\n  view\n    button press=pick testId=\"pick\"\n      text \"Pick\"\n").unwrap();
+    let (mut host, _) = Host::boot(&plan.encode(), NoData, Default::default(), "/").unwrap();
+    let kernel = host.runner().kernel();
+    let id = kernel
+        .node_by_key(kernel.find_by_test_id("pick")[0])
+        .unwrap()
+        .id;
+    let batch = host.dispatch(id, exact_runner::Event::Press);
+    assert!(batch.contains("--exact-accent:#ff0000"), "{batch}");
+}

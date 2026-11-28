@@ -2483,6 +2483,7 @@ dependencies = [
  "contract",
  "contract-lower",
  "exact-canvas",
+ "exact-forma",
  "exact-grants",
  "exact-js-value",
  "exact-kernel",

@@ -232,7 +232,7 @@ pub fn emit(plan: &Plan, site_attrs: bool, dev_reload: bool) -> Result<Output, S
     // A development build makes every token a property (LLP 1121 stage 4).
     let _every = crate::modes::every_for(plan, dev_reload);
     // And every overridden role its sheet's property (stage 5).
-    let _live = exact_kernel::style::roles::live_properties(dev_reload);
+    let _live = exact_kernel::style::roles::live_properties(crate::modes::every_token());
     // @ref LLP 1095 D4 — the roles the theme replaces, as the runner sets them.
     let _roles = exact_runner::bridge::set_role_overrides(plan);
     let fonts = crate::faces::fonts(plan)?;
@@ -476,7 +476,7 @@ pub fn emit(plan: &Plan, site_attrs: bool, dev_reload: bool) -> Result<Output, S
     let view = crate::hoist::lift(&std::mem::take(&mut em.out), crate::hoist::MIN)?;
     if let Some(m) = &modes {
         if crate::modes::runtime(plan) {
-            body.push_str(&m.js(plan, &em.classes));
+            body.push_str(&m.js(plan, &em.classes, dev_reload));
         }
     }
     // Symbols (symbols.js, or image-source.js ahead of it): a bound source
@@ -738,6 +738,7 @@ pub fn emit(plan: &Plan, site_attrs: bool, dev_reload: bool) -> Result<Output, S
             (!facts.is_empty(), facts.as_str()),
             (symbols.is_some(), symbols.as_ref().map_or("", |s| s.0.as_str())),
             (modes.is_some() && crate::modes::runtime(plan), "import{modes as $modes,Sx}from\"./modes.js\";"),
+            (modes.is_some() && exact_runner::uses::overrides_tokens(plan), "import{tokenSheet as $tokenSheet}from\"./modes.js\";"),
             (plan.slots.iter().any(|s| s.is_persisted()), "import{stored as $stored,keep as $keep}from\"./persist.js\";"),
             (exact_runner::uses::chooses_locale(plan), "import{localeSlot as $localeSlot,setLocale as $setLocale}from\"./chosen.js\";"),
             (plan.format.is_some(), "import{formats as $formats,formatSlot as $formatSlot}from\"./format-locale.js\";"),

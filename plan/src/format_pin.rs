@@ -59,10 +59,13 @@ use crate::FORMAT_DIGEST;
 /// (LLP 1039 D11, expo/exact#3279): every plan-reading host rebuilds for it.
 /// Manifest document language (header `lang`; LLP 1069.000 D2, LLP 1115.000
 /// D4.6, expo/exact#2794): every plan-reading host rebuilds for it.
+/// A theme row's `alias`, the colour token a role aliases directly, which a
+/// runtime token override (`setToken`) moves with it: every plan-reading host
+/// rebuilds for it.
 /// The digest covers all of `tables/format.json`, including comments.
 #[test]
 fn the_format_digest_is_pinned() {
-    const PINNED: u64 = 0x0710_03d4_d5f6_a742;
+    const PINNED: u64 = 0x0ff9_d0ce_37d3_03b1;
     assert_eq!(
         FORMAT_DIGEST, PINNED,
         "the plan format digest moved from {PINNED:#018x} to {FORMAT_DIGEST:#018x}: \

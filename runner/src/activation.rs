@@ -51,8 +51,8 @@ pub fn wake_code(plan: &Plan) -> Option<Vec<Media>> {
 /// reader scrolls; a canvas, a native view or a web view, which the runtime
 /// draws; page code (`hatch`); an app's frame (`src`); an instant
 /// (`datetime`), shown in the reader's zone; a symbol effect, which the
-/// runtime plays (LLP 1077 D12); the language and the scheme the
-/// reader chose (`setLocale`, `setScheme`), which the page's store keeps and
+/// runtime plays (LLP 1077 D12); the language, the scheme and the colours
+/// the reader chose (`setLocale`, `setScheme`, `setTokens`), which the page's store keeps and
 /// the render cannot read; and a shortcut cap, which needs the reader's keyboard.
 /// Asked of the plan, not the page: a page sent as it is written decides
 /// before its document.
@@ -73,6 +73,7 @@ pub fn runtime_kept(plan: &Plan) -> bool {
         || drawn(plan)
         || crate::uses::chooses_locale(plan)
         || crate::uses::chooses_scheme(plan)
+        || crate::uses::overrides_tokens(plan)
 }
 
 /// Whether the plan offers a tool to a browser's agent: a faced tool whose

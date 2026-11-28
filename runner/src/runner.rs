@@ -1063,7 +1063,7 @@ impl<D: DataSource> Runner<D> {
         runner.restore_carried_share(carried);
         runner.init_slots(carried, launch)?;
         runner.carry_modes(carried.map_or(&[], |c| &c.modes));
-        runner.ask_kept_scheme();
+        runner.ask_kept_design();
         runner.derives = vec![None; runner.plan.derives.len()];
         runner.sync_store_clock();
         runner.adopt_carried_resources(carried, same_logic);

@@ -155,7 +155,8 @@ impl<D: super::DataSource> Runner<D> {
     /// The scheme a plan that runs `setScheme` chose at an earlier launch,
     /// asked again in the boot's commands, so every host shows it from the
     /// first frame.
-    pub(super) fn ask_kept_scheme(&mut self) {
+    pub(super) fn ask_kept_design(&mut self) {
+        self.restore_kept_tokens();
         if !crate::uses::chooses_scheme(&self.plan) {
             return;
         }

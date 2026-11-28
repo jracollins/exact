@@ -952,6 +952,11 @@ impl<D: DataSource> Presenter<D> {
     /// offsets stay in range, focus stays on a live input, the picture is
     /// stale.
     pub(crate) fn after_commit(&mut self) -> Option<String> {
+        if self.host.runner_mut().take_roles_changed() {
+            self.host.colors_changed(false);
+            self.brush.colors_changed();
+            self.dirty = true;
+        }
         self.dirty |= self.brush.paint_epoch != Some(self.host.kernel().epoch());
         self.sync_accent_seed();
         self.finish_commit()

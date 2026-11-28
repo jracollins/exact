@@ -1,13 +1,14 @@
 //! The commands that take a string take an enum's value too, as the rest
 //! do: an enum is a string when it runs. A number or bool stays refused.
 
-const CALLS: [(&str, &str); 9] = [
+const CALLS: [(&str, &str); 10] = [
     ("setRangeText(v, v)", "type-set-range-text"),
     ("setRangeText(v, v, 0, 0, v)", "type-set-range-text"),
     ("showPopover(v)", "type-popover-command"),
     ("togglePopover(v, source=v)", "type-popover-command"),
     ("hidePopover(v)", "type-popover-command"),
     ("setMode(v, v)", "type-set-mode"),
+    ("setToken(v, v)", "type-token-command"),
     ("setRootFontSize(v)", "type-root-font-size"),
     ("observe(v, A(k=\"x\"), v)", "type-observe"),
     ("observeFeedback(v, v)", "type-observe"),

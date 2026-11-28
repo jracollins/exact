@@ -204,6 +204,8 @@ pub(crate) struct Lowerer<'a> {
     /// The app's theme, resolved (LLP 1095 D4).
     pub theme: Vec<theme::ThemeEntry>,
     var_tokens: &'a var_tokens::FileTokens<'a>,
+    token_dependents: BTreeMap<String, Vec<String>>,
+    advisories: &'a mut Vec<LowerError>,
     sites: Option<Sites>,
     text_styles: Option<&'a mut warnings::TextStyles>,
     pub types: &'a Types,
@@ -390,6 +392,7 @@ pub fn lower_all(
         output,
         profile,
         warned.as_ref().map(|_| &mut text_styles),
+        &mut notes,
     );
     asset_errors.extend(routes::placed(checked, &mut notes));
     if let Some((selection, out)) = warned {
@@ -427,6 +430,7 @@ fn lower_with_sites(
     output: SourceOutput,
     profile: Profile,
     text_styles: Option<&mut warnings::TextStyles>,
+    advisories: &mut Vec<LowerError>,
 ) -> Result<(Plan, Option<Sites>), Vec<LowerError>> {
     // Warnings can run even if lowering stops before the design is read.
     control_roles::unlowered();
@@ -450,6 +454,8 @@ fn lower_with_sites(
         source_places,
         theme: Vec::new(),
         var_tokens,
+        token_dependents: BTreeMap::new(),
+        advisories,
         sites: (output == SourceOutput::Mapped).then(|| Sites::declared(ex)),
         text_styles,
         types,

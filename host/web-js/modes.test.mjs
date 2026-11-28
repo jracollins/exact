@@ -246,7 +246,7 @@ test('a release copy of modes.js has no live entry point', async () => {
   const { mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   const release = withoutDev(readFileSync(new URL('./modes.js', import.meta.url), 'utf8'));
-  for (const live of ['function design(', 'tupleRules', 'tupleKey', 'designDigest', 'dev-only']) expect(release).not.toContain(live);
+  for (const live of ['function design(', 'function setTokens(frame)', 'tupleKey', 'designDigest', 'dev-only']) expect(release).not.toContain(live);
   const dir = mkdtempSync(join((await import('node:os')).tmpdir(), 'exact-modes-release-'));
   let modes;
   try {

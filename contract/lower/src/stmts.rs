@@ -136,6 +136,28 @@ impl Lowerer<'_> {
                         .get_or_init(|| PictureIds::in_view(&self.root.view))
                         .video_window_options(args)?;
                 }
+                if let ("setToken", [Expr::Str(token, at), _]) = (name.as_str(), args.as_slice()) {
+                    if !self
+                        .theme
+                        .iter()
+                        .any(|e| e.name == *token && e.kind == exact_forma::Kind::Color)
+                    {
+                        self.push(LowerError {
+                            id: "forma-token-command",
+                            message: format!("`{token}` is no colour token in this design"),
+                            span: *at,
+                        });
+                    } else if let Some(deps) = self.token_dependents.get(token) {
+                        self.advisories.push(LowerError {
+                            id: "forma-token-dependents",
+                            message: format!(
+                                "Overriding `{token}` leaves {} at their folded values",
+                                deps.join(", ")
+                            ),
+                            span: *at,
+                        });
+                    }
+                }
                 if name == "share" {
                     self.picture_ids
                         .get_or_init(|| PictureIds::in_view(&self.root.view))

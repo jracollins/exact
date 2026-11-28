@@ -995,6 +995,11 @@ pub fn transitions_window(plan: &Plan) -> bool {
     runs_command(plan, &["startViewTransition"])
 }
 
+/// Whether app actions can change the kept design colours.
+pub fn overrides_tokens(plan: &Plan) -> bool {
+    runs_command(plan, &["setToken", "setTokens", "clearTokens"])
+}
+
 fn runs_command(plan: &Plan, names: &[&str]) -> bool {
     let mut runs = false;
     plan.each_code(&mut |code| {

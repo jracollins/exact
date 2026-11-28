@@ -984,6 +984,31 @@ pub(super) fn check_command(
             span,
         );
     }
+    // Runtime colour choices: a colour token's name and a colour, as strings;
+    // lowering checks a literal name against the design.
+    if matches!(name, "setToken" | "setTokens" | "clearTokens") {
+        let fits = match (name, args) {
+            ("clearTokens", []) => true,
+            ("setToken", [name, value]) => {
+                infer(name, scope, shapes)?.is_string() && infer(value, scope, shapes)?.is_string()
+            }
+            ("setTokens", [entries]) => match infer(entries, scope, shapes)? {
+                Ty::List(item) => match *item {
+                    Ty::Unknown => true,
+                    Ty::Record(shape) => shapes.map.get(&shape).is_some_and(|fields|
+                        matches!(fields.as_slice(), [(n, t), (v, u)] if n == "name" && v == "value" && t.is_string() && u.is_string())),
+                    _ => false,
+                },
+                _ => false,
+            },
+            _ => false,
+        };
+        return if fits {
+            Ok(())
+        } else {
+            err("type-token-command", format!("Invalid arguments to `{name}`. Use setToken(name, value) with two strings, setTokens(entries) with records declaring name then value as strings, or clearTokens()."), span)
+        };
+    }
     // @ref LLP 1121 D5 — an axis and its value; lowering checks literal
     // ones against the design's axes.
     if name == "setMode" {

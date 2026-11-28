@@ -160,12 +160,16 @@ impl<D: DataSource> Runner<D> {
         }
         let mut i = from;
         while i < self.commands.len() {
-            match self.commands[i].name == "setMode" {
-                true => {
+            match self.commands[i].name.as_str() {
+                "setToken" | "setTokens" | "clearTokens" => {
+                    let command = self.commands.remove(i);
+                    self.token_command(&command.name, &command.args);
+                }
+                "setMode" => {
                     let args = self.commands.remove(i).args;
                     self.app_set_mode(&args);
                 }
-                false => i += 1,
+                _ => i += 1,
             }
         }
     }

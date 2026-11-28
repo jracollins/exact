@@ -46,7 +46,7 @@ pub use component::{Component, Param};
 pub use css::{MAX_VALUE_BYTES, MAX_VALUE_DEPTH};
 pub use edit::{apply, apply_all, apply_all_with, undo, Edited, Op, WhenLine};
 pub use fmt::format;
-pub use fold::{FoldError, Folded, Half, Host};
+pub use fold::{runtime_colour, FoldError, Folded, Half, Host};
 pub use icon::Icon;
 pub use ir::FORMAT;
 pub use lex::is_name;

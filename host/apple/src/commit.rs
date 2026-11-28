@@ -328,6 +328,9 @@ impl<D: DataSource> Host<D> {
         }
         // The capabilities the actions called, after their commits, in order.
         self.emit_router(&mut batch);
+        if self.runner.take_roles_changed() {
+            self.roles_moved(&mut batch);
+        }
         let commands = self.runner.take_commands();
         if !self.holds_told.quit_drain {
             for c in commands {

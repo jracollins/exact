@@ -638,7 +638,7 @@ fn theme_map(plan: &Plan) -> Option<String> {
 }
 
 /// [`SYSTEM_COLOR_MAP`] behind the platform-colour gate.
-fn platform_map(plan: &Plan) -> String {
+pub(crate) fn platform_map(plan: &Plan) -> String {
     let admitted: Vec<String> = plan
         .strings
         .iter()

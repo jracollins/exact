@@ -129,7 +129,7 @@ function apply() {
   const list = cached ? discover() : boundaries(document.getElementById("exact-root") ?? document);
   // Every token is a property in a development build: its boundaries take
   // the empty tuple too, so one naming the accent resolves there.
-  const tuples = Axes.length > 0 || Design != null;
+  const tuples = Axes.length > 0 || Design != null || !!globalThis.exact?.tokenRules;
   if (tuples) set(document.documentElement, key(Win));
   // Document order: a boundary's tuple is known before those inside it.
   for (const b of list) {
@@ -233,12 +233,6 @@ const refused = pins => {
   return null;
 };
 
-// dev-only {: the live table's runtime, which a release build's copy leaves
-// out (build.mjs `withoutDev`).
-// The last scrub frame applied (`{id, rev}`), which an older one is not.
-let Scrubbed = null;
-// The runs a later run's frame has followed: theirs are older (a few kept).
-const Retired = [];
 /** The page's rule for each full tuple, by its key, and its accent
  * companions (`[data-x-accent]`, modes.rs `rules`), by key and property. */
 function tupleRules() {
@@ -271,6 +265,16 @@ function themeRule(prop) {
   }
   return null;
 }
+/** Sheet access linked by plans whose actions change design colours. */
+export const tokenSheet = (colours, toCSS) => ({ colours, toCSS, rules: () => [tupleRules(), AccentRules], themeRule });
+
+// dev-only {: the live table's runtime, which a release build's copy leaves
+// out (build.mjs `withoutDev`).
+// The last scrub frame applied (`{id, rev}`), which an older one is not.
+let Scrubbed = null;
+// The runs a later run's frame has followed: theirs are older (a few kept).
+const Retired = [];
+
 /** Full tuple `t`'s key (mixed radix over the axes, the first most
  * significant), as modes.rs `key` writes it. */
 const tupleKey = t => {
@@ -359,8 +363,9 @@ function setTokens(frame) {
  * `names`: each varying token's name by its property; `devDesign` and
  * `devStructure`: a development build's design and structure digests, which
  * install `exact.design`. */
-export function modes(axes, classes, texts, vars, accent, names, devDesign, devStructure) {
+export function modes(axes, classes, texts, vars, accent, names, devDesign, devStructure, tokenSheet) {
   Axes = axes; Classes = classes; Texts = texts; Vars = vars; Accent = accent; Names = names ?? {}; Win = axes.map(() => 0);
+  (globalThis.exact ??= {}).tokenRules = tokenSheet;
   Watch?.disconnect(); Watch = null; Bounds.clear(); Records = [];
   // dev-only {
   if (devDesign != null && typeof document !== "undefined") { Design = devDesign; Structure = devStructure; Rules = null; Object.assign(globalThis.exact ??= {}, { design, designDigest: devDesign }); }

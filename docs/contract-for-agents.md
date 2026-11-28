@@ -749,7 +749,8 @@ component App
 - A release JS web build uses `exact.app/<app-id>/state.<name>`, or
   `exact.app/<app-id>/state.#window.<name>` in `sessionStorage` for `persist window`.
   `setScheme` saves the colour scheme under `exact.app/<app-id>/state.#scheme`, and
-  `setLocale` saves the chosen language under `exact.app/<app-id>/state.#locale`.
+  `setLocale` saves the chosen language under `exact.app/<app-id>/state.#locale`,
+  and `setToken`/`setTokens` save the colour choices under `exact.app/<app-id>/state.#tokens`.
   Apps with the same ID on one origin share their stored settings. Set distinct
   `app.id` values to keep them separate. Without a manifest, the build resolves
   `com.exact.<name>` from the app selector. A path uses the selected directory's name.
@@ -9848,6 +9849,20 @@ token as they name a role, and an expression over tokens
 (`color-mix(in oklab, accent.fill 40%, surface.card)`) is folded by the build,
 written whole, in a choice's arm or inside a shadow; a mix of colours alone
 (`color-mix(in srgb, red 35%, transparent)`) is a token in the `theme` block.
+`setToken("surface.card", "#ff0000")` overrides one colour in all app modes.
+`setTokens(entries)` applies a list of records with string fields `name` then
+`value`. An invalid entry refuses the entire command and writes to the journal.
+A direct role alias follows its source. Other derived colours keep their
+build-time values. A plan using any of these commands retains the design's
+colour tokens, including those absent from its views. `clearTokens()` forgets
+the choices and restores the current mode's colours.
+
+For an app that also ships the Web JS target, pass a CSS colour such as
+`#406080` or `light-dark(#406080, #aaccee)`. That target checks dynamic
+values with the browser's CSS parser. A bare Forma token name in a colour
+expression can be refused there. The JS runtime restores choices when the
+app starts. A prerendered page can show its compiled colours before activation.
+
 `setMode("dark-style", "dim")` sets the window's mode; `-exact-mode="dark-style=black"`
 on a node holds its subtree in one (pins are `axis=value`, by spaces or commas;
 `axis:value` is refused), and inherited text inside takes the pin's value. The
@@ -10122,7 +10137,7 @@ Recipe:
 always dark does; leave it off to follow the surrounding scheme (LLP 1034 §8).
 A Theme setting calls `setScheme("light" | "dark" | "system")` in its action; the
 choice is kept across launches and shown from the first frame, and `"system"`
-forgets it.
+forgets it. Colour choices (`setToken`) are kept apart from it: `clearTokens()` forgets them.
 An app that is always one scheme says `"userInterfaceStyle": "light"` or `"dark"` in
 `app.json` (`automatic`, the default, follows the device). It is the app's appearance from
 launch, as the device's would be: the launch screen, the first frame, sheets, alerts and the
