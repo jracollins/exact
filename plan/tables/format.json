@@ -1030,6 +1030,11 @@
           "codec": "str"
         },
         {
+          "name": "alias",
+          "codec": "str",
+          "_comment": "The colour token a role aliases directly, or empty. Proposed: runtime token overrides."
+        },
+        {
           "name": "value",
           "codec": "str"
         },

@@ -437,3 +437,42 @@ fn contrast(h: Half) -> Rgba8 {
         a: 1.0,
     }
 }
+
+/// Fold a colour expression against a plan's already-resolved token values.
+/// A name may supply a folded colour or a role by its canonical spelling.
+pub fn runtime_colour(
+    text: &str,
+    mut lookup: impl FnMut(&str) -> Option<String>,
+    role: impl Fn(&str) -> Option<String>,
+) -> Option<String> {
+    struct Runtime<'a> {
+        lookup: &'a mut dyn FnMut(&str) -> Option<String>,
+        role: &'a dyn Fn(&str) -> Option<String>,
+    }
+    impl Names for Runtime<'_> {
+        fn named(&mut self, name: &str) -> Result<Named, FoldError> {
+            if let Some(value) = (self.lookup)(name) {
+                let mut literal = Runtime {
+                    lookup: &mut |_| None,
+                    role: self.role,
+                };
+                let parsed = crate::css::parse(&value).map_err(|message| FoldError {
+                    id: "forma-kind",
+                    message,
+                })?;
+                return color(&parsed, &mut literal).map(Named::Color);
+            }
+            Ok((self.role)(name).map_or(Named::Unknown, Named::Role))
+        }
+    }
+    let parsed = crate::css::parse(text).ok()?;
+    color(
+        &parsed,
+        &mut Runtime {
+            lookup: &mut lookup,
+            role: &role,
+        },
+    )
+    .ok()
+    .map(|v| v.css())
+}

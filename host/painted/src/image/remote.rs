@@ -683,6 +683,10 @@ impl Drop for Running<'_> {
     }
 }
 
+pub(super) fn is_remote(source: &str) -> bool {
+    clean(source).is_some()
+}
+
 /// `url` parsed, if it is `http:` or `https:`, with any user and password
 /// removed: an image request carries no credentials.
 fn clean(url: &str) -> Option<url::Url> {

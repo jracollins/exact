@@ -909,6 +909,11 @@ pub fn chooses_scheme(plan: &Plan) -> bool {
     runs_command(plan, &["setScheme"])
 }
 
+/// Whether app actions can change the kept design colours.
+pub fn overrides_tokens(plan: &Plan) -> bool {
+    runs_command(plan, &["setToken", "setTokens", "clearTokens"])
+}
+
 fn runs_command(plan: &Plan, names: &[&str]) -> bool {
     let mut runs = false;
     plan.each_code(&mut |code| {

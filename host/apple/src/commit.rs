@@ -217,6 +217,9 @@ impl<D: DataSource> Host<D> {
         if let Some(change) = self.runner.take_router_change() {
             batch.router(&change);
         }
+        if self.runner.take_roles_changed() {
+            self.roles_moved(&mut batch);
+        }
         for c in self.runner.take_commands() {
             batch.command(&c.name, &c.args, c.source);
         }

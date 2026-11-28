@@ -667,6 +667,7 @@ export const classifications = [
       "Executor::run Executor::set_app_roots Executor::start Executor::wait"],
     ["render:host/render/src/requests.rs", "completion hand_out"],
     ["runner:runner/src/runner.rs", "Runner::take_commands"],
+    ["runner:runner/src/runner/overrides.rs", "Runner::take_roles_changed"],
     ["runner:runner/src/runner/admission.rs",
       "Runner::collect_aborts Runner::collected_aborts Runner::has_module_aborts Runner::has_ordered_request_refusals Runner::has_request_refusals " +
       "Runner::refuse_request Runner::requeue_aborted_answers Runner::take_aborted_answer Runner::take_explicit_aborts Runner::take_request_refusal"],
@@ -1105,6 +1106,7 @@ export const classifications = [
     ["runner:runner/src/runner/text_axes.rs", "Runner::settle_text_axes_linked#batch:1"],
     ["runner:runner/src/runner/text_axes/present.rs", "Runner::tick_text_axes_linked#batch:1"],
     ["runner:runner/src/runner/theme.rs", "Runner::set_tokens#design_moves:1"],
+    ["runner:runner/src/runner/overrides.rs", "Runner::replace_colours#design_moves:1"],
     ["runner:runner/src/sound.rs", "Sounds::trim#evicted:1"],
     ["runner:runner/src/store.rs", "Store::remember#copied:1"],
     ["runner:runner/src/stream_timing.rs", "committed#busy_us:1 committed#commits:1 committed#refused:1 decoded#decoded_bytes:1 decoded#decodes:1 entered#messages:1"],
@@ -1320,7 +1322,7 @@ export const classifications = [
     ["runner:runner/src/runner/persist.rs", "decode encode"],
     ["runner:runner/src/uses/apple.rs", "apple_grant_uses apple_uses data_url image_sources ImageSource::bundled ImageSource::can_be_svg lays_out_grid"],
     ["runner:runner/src/uses.rs",
-      "Capability::from_name Capability::name chooses_locale keeps_midi runs_sounds svg_filters svg_islands uses uses_midi uses_picture_in_picture Uses::beyond " +
+      "Capability::from_name Capability::name chooses_locale overrides_tokens keeps_midi runs_sounds svg_filters svg_islands uses uses_midi uses_picture_in_picture Uses::beyond " +
       "Uses::has Uses::is_empty Uses::iter Uses::with Uses::with_grants zoomable zooms"],
   ]),
   group("holds", ["one-shot"], "held request/node until answer, cancellation or node retirement", "UI-owned",

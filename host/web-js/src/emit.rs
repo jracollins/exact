@@ -225,7 +225,7 @@ pub fn emit(plan: &Plan, site_attrs: bool, dev_reload: bool) -> Result<Output, S
     // A development build makes every token a property (LLP 1121 stage 4).
     let _every = crate::modes::every_for(plan, dev_reload);
     // And every overridden role its sheet's property (stage 5).
-    let _live = exact_kernel::style::roles::live_properties(dev_reload);
+    let _live = exact_kernel::style::roles::live_properties(crate::modes::every_token());
     // @ref LLP 1095 D4 — the roles the theme replaces, as the runner sets them.
     let _roles = exact_runner::bridge::set_role_overrides(plan);
     let fonts = crate::faces::fonts(plan)?;
@@ -469,7 +469,7 @@ pub fn emit(plan: &Plan, site_attrs: bool, dev_reload: bool) -> Result<Output, S
     em.template_scope(true, |em| em.mount_node(sites.root, "$R", &top))?;
     let view = std::mem::take(&mut em.out);
     if let Some(m) = &modes {
-        body.push_str(&m.js(plan, &em.classes));
+        body.push_str(&m.js(plan, &em.classes, dev_reload));
     }
     // Symbols (symbols.js): a bound source picks its role, or an icon token
     // (LLP 1121 D10), from the plan's own table.
@@ -752,6 +752,7 @@ pub fn emit(plan: &Plan, site_attrs: bool, dev_reload: bool) -> Result<Output, S
             (transport, "import{sequence as $sequence,transport as $transport}from\"./transport.js\";"),
             (!facts.is_empty(), facts.as_str()),
             (em.symbols.0, "import{symbols as $symbols}from\"./symbols.js\";"),
+            (exact_runner::uses::overrides_tokens(plan), "import{tokenSheet as $tokenSheet}from\"./modes.js\";"),
             (modes.is_some(), "import{modes as $modes,Sx}from\"./modes.js\";"),
             (plan.slots.iter().any(|s| s.is_persisted()), "import{stored as $stored,keep as $keep}from\"./persist.js\";"),
             (exact_runner::uses::chooses_locale(plan), "import{localeSlot as $localeSlot,setLocale as $setLocale}from\"./chosen.js\";"),

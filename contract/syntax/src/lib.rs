@@ -174,6 +174,9 @@ pub const HOST_COMMANDS: &[&str] = &[
     // @ref LLP 1121 D5 — `setMode("dark-style", "dim")`: the window's app
     // modes, as `setScheme` is its scheme. The runner's own.
     "setMode",
+    "setToken",
+    "setTokens",
+    "clearTokens",
     // @ref LLP 1069.002 D2 — `HTMLInputElement.showPicker()` on a file input.
     "showPicker",
     // `startTrace_EXPERIMENTAL()` records the display link's callbacks until

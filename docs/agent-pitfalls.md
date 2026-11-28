@@ -1035,6 +1035,7 @@ price: answers arrive `Later`, outside the action's transaction (LLP 1027.002 D1
   `length`). Fix: another
   word (`count`, `steps`, `empty`). (euxy port, 2026-10-15.)
 
+- **Derived colours keep their build-time values.** When `setToken` changes a colour, a direct role alias such as `AccentColor = accent.fill` follows it. For a non-role alias or a `color-mix` over that colour, set the derived token explicitly in the same `setTokens` call.
 - **An action call also names a host command.** `setMode(value)` is ambiguous
   when an action is also named `setMode` (`syntax-call-ambiguous`). Rename the
   action and its bindings, for example to `chooseMode`.

@@ -54,7 +54,11 @@ pub fn runtime_kept(plan: &Plan) -> bool {
         let source = plan.str(row.source);
         source.starts_with("exact") && !WAITS.contains(&source)
     });
-    device || drawn(plan) || crate::uses::chooses_locale(plan) || crate::uses::chooses_scheme(plan)
+    device
+        || drawn(plan)
+        || crate::uses::chooses_locale(plan)
+        || crate::uses::chooses_scheme(plan)
+        || crate::uses::overrides_tokens(plan)
 }
 
 /// Whether the plan offers a tool to a browser's agent: a faced tool whose

@@ -1039,7 +1039,7 @@ impl<D: DataSource> Runner<D> {
         runner.record_replacement(carried);
         runner.init_slots(carried, launch)?;
         runner.carry_modes(carried.map_or(&[], |c| &c.modes));
-        runner.ask_kept_scheme();
+        runner.ask_kept_design();
         runner.derives = vec![None; runner.plan.derives.len()];
         // Resources: carry only the same named source and a value that still fits the declared shape; a carried value can refuse nothing.
         let carried_resources = (0..runner.plan.resources.len())

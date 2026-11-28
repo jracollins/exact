@@ -945,6 +945,9 @@ impl<D: DataSource> Host<D> {
             self.location = change.url.clone();
             batch.router(&change);
         }
+        if self.runner.take_roles_changed() {
+            batch.theme(&self.runner.theme_css());
+        }
         for c in self.runner.take_commands() {
             batch.command(&c.name, &c.args, c.source);
         }

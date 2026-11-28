@@ -238,6 +238,8 @@ pub(crate) struct Lowerer<'a> {
     each_steps: &'a BTreeMap<u32, u32>,
     /// The app's theme, resolved (LLP 1095 D4).
     pub theme: Vec<theme::ThemeEntry>,
+    token_dependents: BTreeMap<String, Vec<String>>,
+    advisories: &'a mut Vec<LowerError>,
     sites: Option<Sites>,
     text_styles: Option<&'a mut warnings::TextStyles>,
     pub types: &'a Types,
@@ -390,7 +392,7 @@ pub fn lower_all(
             span: checked.expanded.root.span,
         }]);
     }
-    let (mut asset_errors, asset_warnings) = asset_root
+    let (mut asset_errors, mut asset_warnings) = asset_root
         .filter(|_| !theme::retained::stops_at_retention())
         .map(|root| {
             let checking = contract_checking::Checking::new(checked);
@@ -406,6 +408,7 @@ pub fn lower_all(
         mapped,
         profile,
         warned.as_ref().map(|_| &mut text_styles),
+        &mut asset_warnings,
     );
     if let Some((selection, out)) = warned {
         out.extend(warnings::with_text_styles(
@@ -437,6 +440,7 @@ fn lower_with_sites(
     capture_sites: bool,
     profile: Profile,
     text_styles: Option<&mut warnings::TextStyles>,
+    advisories: &mut Vec<LowerError>,
 ) -> Result<(Plan, Option<Sites>), Vec<LowerError>> {
     // An earlier compile's targets and roles go first: lowering may stop
     // before the design is read, and the warnings still run.
@@ -458,6 +462,8 @@ fn lower_with_sites(
         b: nodes::builder(ex),
         each_steps: &ex.each_steps,
         theme: Vec::new(),
+        token_dependents: BTreeMap::new(),
+        advisories,
         sites: capture_sites.then(|| Sites::declared(ex)),
         text_styles,
         types,
@@ -1489,19 +1495,4 @@ impl<'a> Lowerer<'a> {
     }
 }
 
-/// @ref LLP 1121 D7, D12 — whether an app can name a design token outside its
-/// views, so its plan keeps every token (or its design's `exports`) for the
-/// bindings: the one test for "an app with generated bindings". It has a
-/// data module (an `app.ts` or a Rust data crate beside it, or a source of
-/// the seam it reads, not one the runner answers) or a native module (a
-/// custom element its views show, or modules or hatches its `app.json`
-/// declares). The driver finds what is on disk (`DesignSource::bindable`).
-pub fn names_tokens_outside_views(file: &File, root: &contract_types::ComponentTypes) -> bool {
-    file.design.as_ref().is_some_and(|d| d.bindable)
-        || file.package_designs.iter().any(|d| d.bindable)
-        || root
-            .sources
-            .keys()
-            .any(|s| !exact_plan::runner_owned_source(s))
-        || !native::module_tags(file).is_empty()
-}
+pub use theme::names_tokens_outside_views;

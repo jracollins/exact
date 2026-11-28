@@ -15,6 +15,8 @@ fn too_long(value: &Value) -> bool {
 /// and refreshes requested by an action.
 pub(super) struct Checkpoint {
     store: crate::store::StoreCheckpoint,
+    colours: std::rc::Rc<super::live::Colours>,
+    roles_changed: bool,
     /// How many let-go requests with effects were collected before it.
     letting: usize,
     slots: Vec<Value>,
@@ -81,6 +83,8 @@ impl<D: DataSource> Runner<D> {
         self.adopt_presence();
         Checkpoint {
             store,
+            colours: self.live.colours.clone(),
+            roles_changed: self.live.roles_changed,
             slots: self.slots.clone(),
             resources: self.resources.clone(),
             module_readers: self.readers_saved(),
@@ -160,6 +164,8 @@ impl<D: DataSource> Runner<D> {
                 // What the refused commit asked is let go with it.
                 self.forgot = true;
                 let kept = self.restore_store_refused(c.store);
+                self.replace_colours(c.colours);
+                self.live.roles_changed = c.roles_changed;
                 self.slots = c.slots;
                 let mut resources = c.resources;
                 // A refused call still drew randomness; the bake must not keep its answer.

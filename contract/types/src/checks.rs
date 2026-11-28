@@ -921,6 +921,28 @@ pub(super) fn check_command(
     }
     // @ref LLP 1121 D5 — an axis and its value; lowering checks literal
     // ones against the design's axes.
+    if matches!(name, "setToken" | "setTokens" | "clearTokens") {
+        let fits = match (name, args) {
+            ("clearTokens", []) => true,
+            ("setToken", [name, value]) => infer(name, scope, shapes)? == Ty::String
+                && infer(value, scope, shapes)? == Ty::String,
+            ("setTokens", [entries]) => match infer(entries, scope, shapes)? {
+                Ty::List(item) => match *item {
+                    Ty::Unknown => true,
+                    Ty::Record(shape) => shapes.map.get(&shape).is_some_and(|fields|
+                        matches!(fields.as_slice(), [(n, Ty::String), (v, Ty::String)] if n == "name" && v == "value")),
+                    _ => false,
+                },
+                _ => false,
+            },
+            _ => false,
+        };
+        return if fits {
+            Ok(())
+        } else {
+            err("type-token-command", format!("Invalid arguments to `{name}`. Use setToken(name, value) with two strings, setTokens(entries) with records declaring name then value as strings, or clearTokens()."), span)
+        };
+    }
     if name == "setMode" {
         let [axis, value] = args else {
             return err("type-set-mode", "`setMode(axis, value)` takes an axis of the app's design and one of its values: `setMode(\"dark-style\", \"dim\")`", span);

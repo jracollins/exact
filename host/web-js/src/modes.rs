@@ -66,7 +66,10 @@ pub fn every(on: bool) -> impl Drop {
 /// [`every`] for an emit of `plan`, the base scale's names asked once
 /// beside it (`base_scale::keep`).
 pub fn every_for(plan: &Plan, on: bool) -> (impl Drop, crate::base_scale::Kept) {
-    (every(on), crate::base_scale::keep(plan))
+    (
+        every(on || exact_runner::uses::overrides_tokens(plan)),
+        crate::base_scale::keep(plan),
+    )
 }
 
 pub(crate) fn every_token() -> bool {
@@ -469,7 +472,7 @@ impl Modes {
     /// channels, the texts, each class's properties that name a token, the
     /// properties of the tokens that name the accent, and each varying
     /// token's name by its property (`layout <id>`).
-    pub fn js(&self, plan: &Plan, classes: &[String]) -> String {
+    pub fn js(&self, plan: &Plan, classes: &[String], dev: bool) -> String {
         let axes: Vec<String> = plan
             .axes
             .iter()
@@ -520,7 +523,7 @@ impl Modes {
         }
         // A development build's design and structure digests, for the live
         // table's base and the batches its page takes.
-        let design = match every_token() {
+        let mut design = match dev && every_token() {
             true => format!(
                 ",{},{}",
                 json(&exact_runner::design::digest(
@@ -530,6 +533,33 @@ impl Modes {
             ),
             false => String::new(),
         };
+        if exact_runner::uses::overrides_tokens(plan) {
+            if design.is_empty() {
+                design.push_str(",null,null");
+            }
+            let props = properties(plan);
+            let colours: Vec<_> = plan
+                .theme
+                .iter()
+                .filter(|r| r.kind == 0)
+                .filter_map(|r| {
+                    let name = plan.str(r.name);
+                    let property = tint_property(plan, name).or_else(|| {
+                        props
+                            .iter()
+                            .find(|(n, _)| n == name)
+                            .map(|(_, p)| p.clone())
+                    })?;
+                    Some((name, property, plan.str(r.alias)))
+                })
+                .collect();
+            let _ = write!(
+                design,
+                ",$tokenSheet({},{})",
+                serde_json::to_string(&colours).unwrap(),
+                crate::style::platform_map(plan)
+            );
+        }
         format!(
             "$modes([{}],{{{}}},{},{{{}}},{},{{{}}}{design});",
             axes.join(","),

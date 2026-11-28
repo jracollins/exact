@@ -20,7 +20,7 @@ const UNSETS = /^\s*(unset|inherit)?\s*$/i;
 let Axes = [], Classes = {}, Texts = [], Vars = {}, Accent = [], Names = {}, Win = [], Pending = false;
 // A development build's design digest (LLP 1121 stage 4): the base a live
 // batch applies to. Null in a release build, which takes none.
-let Design = null, Structure = null, Rules = null, AccentRules = null;
+let Design = null, Structure = null, Rules = null;
 const key = d => Axes.map(([a, values], i) => `${a}=${values[d[i]]}`).join(",");
 const rendering = () => typeof document === "undefined" || !!globalThis.__exactRender;
 const observing = () => !!globalThis.MutationObserver?.prototype.takeRecords && !!globalThis.CSS?.escape;
@@ -129,7 +129,7 @@ function apply() {
   const list = cached ? discover() : boundaries(document.getElementById("exact-root") ?? document);
   // Every token is a property in a development build: its boundaries take
   // the empty tuple too, so one naming the accent resolves there.
-  const tuples = Axes.length > 0 || Design != null;
+  const tuples = Axes.length > 0 || Design != null || !!globalThis.exact?.tokenRules;
   if (tuples) set(document.documentElement, key(Win));
   // Document order: a boundary's tuple is known before those inside it.
   for (const b of list) {
@@ -233,17 +233,10 @@ const refused = pins => {
   return null;
 };
 
-// dev-only {: the live table's runtime, which a release build's copy leaves
-// out (build.mjs `withoutDev`).
-// The last scrub frame applied (`{id, rev}`), which an older one is not.
-let Scrubbed = null;
-// The runs a later run's frame has followed: theirs are older (a few kept).
-const Retired = [];
 /** The page's rule for each full tuple, by its key, and its accent
  * companions (`[data-x-accent]`, modes.rs `rules`), by key and property. */
 function tupleRules() {
-  if (Rules) return Rules;
-  Rules = new Map(); AccentRules = new Map();
+  const rulesByTuple = new Map(), companions = new Map();
   for (const sheet of document.styleSheets ?? []) {
     let rules;
     try { rules = sheet.cssRules; } catch { continue; }
@@ -251,10 +244,10 @@ function tupleRules() {
       const m = /\[data-x-modes="([^"]*)"\]/.exec(r.selectorText ?? "");
       if (!m) continue;
       const a = /\[data-x-accent="([^"]*)"\]/.exec(r.selectorText);
-      if (a) AccentRules.set(`${m[1]}|${a[1]}`, r); else Rules.set(m[1], r);
+      if (a) companions.set(`${m[1]}|${a[1]}`, r); else rulesByTuple.set(m[1], r);
     }
   }
-  return Rules;
+  return { rulesByTuple, companions };
 }
 /** The theme's own `:root` rule that declares `prop` (roles.rs `theme_css`). */
 function themeRule(prop) {
@@ -265,6 +258,16 @@ function themeRule(prop) {
   }
   return null;
 }
+/** Sheet access linked by plans whose actions change design colours. */
+export const tokenSheet = (colours, toCSS) => ({ colours, toCSS, tupleRules, themeRule });
+
+// dev-only {: the live table's runtime, which a release build's copy leaves
+// out (build.mjs `withoutDev`).
+// The last scrub frame applied (`{id, rev}`), which an older one is not.
+let Scrubbed = null;
+// The runs a later run's frame has followed: theirs are older (a few kept).
+const Retired = [];
+
 /** Full tuple `t`'s key (mixed radix over the axes, the first most
  * significant), as modes.rs `key` writes it. */
 const tupleKey = t => {
@@ -316,7 +319,7 @@ function still(apply) {
 let StillUntil = null;
 /** Set a frame's tokens in every tuple's rule, in one style update. */
 function setTokens(frame) {
-  const rules = tupleRules();
+  const { rulesByTuple: rules, companions } = Rules ??= tupleRules();
   // A type token is a property a row it writes (`parts`, modes.rs `design`).
   for (const t of frame.tokens.flatMap(t => t.parts ?? [t])) {
     if (!t.prop || !Array.isArray(t.css)) continue;
@@ -327,7 +330,7 @@ function setTokens(frame) {
       rules.get(tupleKey(i))?.style.setProperty(t.prop, css);
       // Its accent companion: the token's colour where it is one, else the
       // accent around (no companion, as the build writes none).
-      const companion = AccentRules.get(`${tupleKey(i)}|${t.prop}`)?.style;
+      const companion = companions.get(`${tupleKey(i)}|${t.prop}`)?.style;
       if (companion) { if (css.includes("--exact-accent")) companion.removeProperty("--exact-accent"); else companion.setProperty("--exact-accent", css); }
     });
   }
@@ -347,8 +350,9 @@ function setTokens(frame) {
  * `names`: each varying token's name by its property; `devDesign` and
  * `devStructure`: a development build's design and structure digests, which
  * install `exact.design`. */
-export function modes(axes, classes, texts, vars, accent, names, devDesign, devStructure) {
+export function modes(axes, classes, texts, vars, accent, names, devDesign, devStructure, tokenSheet) {
   Axes = axes; Classes = classes; Texts = texts; Vars = vars; Accent = accent; Names = names ?? {}; Win = axes.map(() => 0);
+  (globalThis.exact ??= {}).tokenRules = tokenSheet;
   Watch?.disconnect(); Watch = null; Bounds.clear(); Records = [];
   // dev-only {
   if (devDesign != null && typeof document !== "undefined") { Design = devDesign; Structure = devStructure; Rules = null; Object.assign(globalThis.exact ??= {}, { design, designDigest: devDesign }); }

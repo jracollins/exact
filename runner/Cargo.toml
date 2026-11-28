@@ -16,6 +16,7 @@ name = "exact_runner"
 crate-type = ["rlib"]
 
 [dependencies]
+exact-forma = { path = "../forma" }
 exact-grants = { path = "../grants" }
 exact-js-value = { path = "../js/value" }
 exact-canvas = { path = "../canvas" }

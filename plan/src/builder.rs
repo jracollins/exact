@@ -429,11 +429,18 @@ impl PlanBuilder {
         self.plan.theme.push(ThemeRow {
             name,
             role,
+            alias: pending,
             value,
             kind,
             slices,
         });
         ThemeId(self.plan.theme.len() as u32 - 1)
+    }
+
+    /// Record the token from which a role takes its runtime override.
+    pub fn theme_alias(&mut self, id: ThemeId, source: &str) {
+        let source = self.str(source);
+        self.plan.theme[id.0 as usize].alias = source;
     }
 
     /// One app axis (LLP 1121 D5): its name and values, the first the default.

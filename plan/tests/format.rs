@@ -1095,11 +1095,12 @@ fn a_plan_without_compiled_values_keeps_every_other_data_range() {
 /// Component member names share their qualifier in the string pool. Elements and
 /// keyed loops carry local source steps. Every plan-reading host must rebuild
 /// for these records (LLP 1029.000.002 D1).
+/// A theme row carries its direct role alias. All plan-reading hosts must rebuild.
 /// The digest covers all of `tables/format.json`, including comments.
 #[test]
 fn the_format_digest_is_pinned() {
     assert_eq!(
-        FORMAT_DIGEST, 0x93fe_e3bd_ade5_b5dd,
+        FORMAT_DIGEST, 0x9e8b_2c79_4493_cb6c,
         "the plan format digest moved: if intended, name the break and the hosts that move"
     );
 }

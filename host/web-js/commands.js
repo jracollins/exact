@@ -116,6 +116,59 @@ export const stopTrace_EXPERIMENTAL = say => () => say("stopTrace_EXPERIMENTAL r
 // The window's app modes (LLP 1121 D5, D7): modes.js's, which an app with
 // axes loads; any other refuses it, as the runner does.
 export const setMode = say => (...args) => globalThis.exact?.modes ? globalThis.exact.modes.command(args) : say(`setMode(${args.map(x => JSON.stringify(x)).join(", ")}) refused: an axis of the app's design and one of its values`);
+// The compiled plan supplies only colour properties. Save each declaration before
+// its first edit so clearing restores the value of every pinned tuple.
+function tokenCommand(command, say) {
+  const spec = globalThis.exact?.tokenRules;
+  if (!spec) return () => say(`${command} refused: the design has no colour tokens`);
+  const key = Kept("state") + "#tokens";
+  const valid = (name, value) => spec.colours.some(([n]) => n === name)
+    && typeof value === "string" && !/\b(var|env|attr)\s*\(|^(inherit|initial|unset|revert(-layer)?|currentcolor)$/i.test(value.trim())
+    && globalThis.CSS?.supports("color", spec.toCSS(value, () => ""));
+  function apply(choices) {
+    const { rulesByTuple: rules, companions } = spec.rules ??= spec.tupleRules();
+    const originals = spec.originals ??= new Map();
+    function write(style, prop, value) {
+      if (!style) return;
+      if (!originals.has(style)) originals.set(style, new Map());
+      const base = originals.get(style);
+      if (!base.has(prop)) base.set(prop, style.getPropertyValue(prop));
+      style.setProperty(prop, value ?? base.get(prop));
+    }
+    for (const [name, prop, alias] of spec.colours) {
+      const choice = choices.get(name) ?? choices.get(alias);
+      const value = choice == null ? null : spec.toCSS(choice);
+      if (value == null && !spec.choices?.has(name) && !spec.choices?.has(alias)) continue;
+      for (const [tuple, rule] of rules) {
+        if (rule.style.getPropertyValue(prop)) write(rule.style, prop, value);
+        write(companions.get(tuple + "|" + prop)?.style, "--exact-accent", value);
+      }
+      write(spec.themeRule(prop)?.style, prop, value);
+    }
+    spec.choices = choices;
+    globalThis.exact.repaintPress?.();
+  }
+  if (!spec.choices && !globalThis.__exactRender) {
+    let entries = [];
+    try { entries = Object.entries(JSON.parse(localStorage.getItem(key)) ?? {}); } catch {}
+    apply(new Map(entries.filter(([n, v]) => valid(n, v))));
+  }
+  return (...args) => {
+    const entries = command === "setToken" ? [args] : command === "setTokens" ? args[0] : [];
+    if (!Array.isArray(entries) || entries.some(e => !Array.isArray(e) || e.length !== 2 || !valid(...e)))
+      return say(`${command} refused: expected colour tokens of this design and valid colours`);
+    const choices = new Map(command === "clearTokens" ? [] : spec.choices);
+    for (const [n, v] of entries) choices.set(n, v);
+    apply(choices);
+    if (!globalThis.__exactRender) try {
+      if (choices.size) localStorage.setItem(key, JSON.stringify(Object.fromEntries(choices)));
+      else localStorage.removeItem(key);
+    } catch (e) { say(`store #tokens failed: ${e}`); }
+  };
+}
+export const setToken = say => tokenCommand("setToken", say);
+export const setTokens = say => tokenCommand("setTokens", say);
+export const clearTokens = say => tokenCommand("clearTokens", say);
 // The page's own reload: every web page has one, where a native host
 // needs its dev menu's. `reload(id, ignoreCache)` is a frame's.
 export const reload = say => (...args) => args.length && args[0] != null ? frame(say, "reload", args) : location.reload();

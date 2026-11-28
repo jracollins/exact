@@ -137,22 +137,30 @@ test.each([false, true])('named focus, blur, scheme, clipboard and haptic comman
   let browser, server;
   try {
     writeFileSync(resolve(dir, 'app.json'), JSON.stringify({ name: 'Commands', app: { id: 'test.linked-commands', name: 'Commands' } }));
-    writeFileSync(resolve(dir, 'app.contract'), `component Commands
+    writeFileSync(resolve(dir, 'app.forma'), 'forma commands\n\ntheme\n  surface.page = #102030\n');
+    writeFileSync(resolve(dir, 'app.contract'), `shape Choice
+  name: string
+  value: string
+
+component Commands
   action apply
     focus("field")
     blur("other")
     setScheme("dark")
+    setToken("surface.page", "#ff0000")
     copyText("copied")
     haptic("selection")
   action clear
     blur("field")
     setScheme("system")
+    clearTokens()
   action windowFocus
+    setTokens([Choice(name="surface.page", value="#00ff00")])
     focus()
     blur()
     haptic("success")
   view
-    column
+    column testId="page" background-color="surface.page"
       input id="field" testId="field"
       input id="other"
       button "Apply" press=apply testId="apply"
@@ -175,10 +183,11 @@ test.each([false, true])('named focus, blur, scheme, clipboard and haptic comman
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: text => calls.push(text) } });
       Object.defineProperty(navigator, 'vibrate', { value: ms => calls.push(ms) });
     });
+    const pageColour = () => page.getByTestId('page').evaluate(el => getComputedStyle(el).backgroundColor);
     // Production refuses agent mode even when the URL asks for it.
     await page.goto(server.url.href + '?agent');
-    await page.getByTestId('apply').waitFor();
     await page.getByTestId('apply').dispatchEvent('click');
+    expect(await pageColour()).toBe('rgb(255, 0, 0)');
     expect(await page.evaluate(() => [document.activeElement.id, document.documentElement.style.colorScheme, calls]))
       .toEqual(['field', 'dark', production ? ['copied', 5] : [5]]);
     await page.getByTestId('clear').dispatchEvent('click');
@@ -186,6 +195,7 @@ test.each([false, true])('named focus, blur, scheme, clipboard and haptic comman
       .toEqual([true, '']);
     await page.getByTestId('field').focus();
     await page.getByTestId('window').dispatchEvent('click');
+    expect(await pageColour()).toBe('rgb(0, 255, 0)');
     expect(await page.evaluate(() => [document.activeElement === document.body, calls]))
       .toEqual([true, production ? ['copied', 5, 'window', 12] : [5, 12]]);
     if (!production) expect(await page.evaluate(() => exact.journal.some(line => line.endsWith(' focus window')))).toBe(true);
@@ -204,11 +214,12 @@ test.each([false, true])('named focus, blur, scheme, clipboard and haptic comman
       }).observe(document, { childList: true, subtree: true });
     });
     await page.reload();
-    await page.getByTestId('apply').waitFor();
+    expect(await pageColour()).toBe('rgb(255, 0, 0)');
     expect(await page.evaluate(() => globalThis.firstScheme)).toBe('dark');
     await page.getByTestId('field').focus();
     expect(await page.evaluate(() => document.activeElement.id)).toBe('field');
     await page.getByTestId('clear').dispatchEvent('click');
+    expect(await pageColour()).toBe('rgb(16, 32, 48)');
     expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.endsWith('#scheme')))).toEqual([]);
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
     expect(errors).toEqual([]);
