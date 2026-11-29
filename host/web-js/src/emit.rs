@@ -473,7 +473,7 @@ pub fn emit(plan: &Plan, site_attrs: bool, dev_reload: bool) -> Result<Output, S
     }
     // Symbols (symbols.js): a bound source picks its role, or an icon token
     // (LLP 1121 D10), from the plan's own table.
-    let symbols = em.symbols.link(plan);
+    let symbols = em.symbols.link(plan, &em.uses.shared);
     body.push_str(symbols.as_ref().map_or("", |s| &s.1));
     if paint {
         let painting = em.uses.rt("usePaint");

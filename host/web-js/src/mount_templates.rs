@@ -1,6 +1,6 @@
 //! DOM mount functions preserve the lexical bindings of their region or parent node.
 use super::Em;
-use crate::code::Scope;
+use crate::code::{self, Scope};
 use std::fmt::Write as _;
 
 impl Em<'_> {
@@ -87,14 +87,22 @@ impl Em<'_> {
         Ok(format!("()=>{call}"))
     }
 
-    pub(super) fn attrs_js(&self, i: u32, attrs: &[(String, String)], scope: &Scope) -> String {
+    /// A long symbol source (an icon's form, its whole path) is the module
+    /// constant code's string literals share (code.rs `Opcode::Str`), and the
+    /// symbol table's entry for the icon names it too (symbols.rs `table`):
+    /// one copy however many images show the icon.
+    pub(super) fn attrs_js(&mut self, i: u32, attrs: &[(String, String)], scope: &Scope) -> String {
         let mut entries: Vec<String> = attrs
             .iter()
             .map(|(k, v)| {
+                let mut value = serde_json::to_string(v).unwrap();
+                if k == "data-symbol-source" && value.len() >= code::LONG_STRING {
+                    value = self.uses.share('s', value);
+                }
                 format!(
                     "{}:{}",
                     serde_json::to_string(k).unwrap(),
-                    scope.operand(serde_json::to_string(v).unwrap())
+                    scope.operand(value)
                 )
             })
             .collect();

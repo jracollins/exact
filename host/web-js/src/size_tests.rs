@@ -58,3 +58,13 @@ fn a_conditional_with_expression_arms_is_a_conditional_expression() {
     assert!(js.contains(r#"(s_0()?"a":((s_1()>2)?"b":"c"))"#), "{js}");
     assert!(!js.contains("break L"), "{js}");
 }
+
+/// A source that folds to no icon or role (an arm never shown, with an empty
+/// name) compiles as it did before folding, where the literal would be refused.
+#[test]
+fn a_folded_source_that_names_nothing_is_not_refused() {
+    let plan = contract::compile(
+        "component App\n  view\n    column\n      Sym(name=\"\")\n      Sym(name=\"star\")\ncomponent Sym\n  props\n    name: string\n  view\n    if name != \"\"\n      image (\"symbol:\" + name) width=16 height=16\n",
+    );
+    assert!(plan.is_ok(), "{}", plan.err().unwrap());
+}
