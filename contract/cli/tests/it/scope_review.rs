@@ -1200,7 +1200,7 @@ fn resource_gate_respects_file_scope_aliases_and_isolation() {
     // not `app.contract`'s.
     dir.write(
         "panel.contract",
-        "fn ready(x: string): bool = x == \"panel-only\"\ncomponent Panel\n  resource item = fetchItem() when ready(\"panel-only\") as shape string\n  view\n    text item\n",
+        "fn ready(x: string): bool = x == \"panel-only\"\ncomponent Panel\n  state k = \"panel-only\"\n  resource item = fetchItem() when ready(k) as shape string\n  view\n    text item\n",
     );
     let root = dir.write(
         "app.contract",
@@ -1217,7 +1217,7 @@ fn resource_gate_respects_file_scope_aliases_and_isolation() {
     );
     dir.write(
         "panel.contract",
-        "use check as ok from \"./util.contract\"\ncomponent Panel\n  resource item = fetchItem() when ok(\"alias-ok\") as shape string\n  view\n    text item\n",
+        "use check as ok from \"./util.contract\"\ncomponent Panel\n  state k = \"alias-ok\"\n  resource item = fetchItem() when ok(k) as shape string\n  view\n    text item\n",
     );
     let text = plan(&root);
     assert!(text.contains("\"alias-ok\""), "{text}");
@@ -1233,4 +1233,36 @@ fn resource_gate_respects_file_scope_aliases_and_isolation() {
     );
     let e = contract::compile_path(&root).unwrap_err();
     assert_eq!(e.id, "contract-use-missing", "{e}");
+}
+
+/// A `fn` called with a literal argument is folded to its value: the value is
+/// the one the calling file's own `fn` gives, by its name or by an alias,
+/// not a same-named `fn` of the file that uses the component.
+#[test]
+fn a_folded_fn_call_is_its_own_files_fn() {
+    let dir = Dir::new("folded-fn-scope");
+    dir.write(
+        "panel.contract",
+        "fn label(x: string): string = x == \"a\" ? \"panel-value\" : \"panel-other\"\ncomponent Panel\n  view\n    text label(\"a\")\n",
+    );
+    let root = dir.write(
+        "app.contract",
+        "use Panel from \"./panel.contract\"\nfn label(x: string): string = x == \"a\" ? \"app-value\" : \"app-other\"\ncomponent App\n  view\n    column\n      Panel()\n      text label(\"b\")\n",
+    );
+    let text = plan(&root);
+    assert!(text.contains("\"panel-value\""), "{text}");
+    assert!(text.contains("\"app-other\""), "{text}");
+    assert!(!text.contains("\"app-value\"") && !text.contains("\"panel-other\""), "{text}");
+
+    dir.write(
+        "util.contract",
+        "fn named(x: string): string = x == \"a\" ? \"util-value\" : \"util-other\"\n",
+    );
+    dir.write(
+        "panel.contract",
+        "use named as label from \"./util.contract\"\ncomponent Panel\n  view\n    text label(\"a\")\n",
+    );
+    let text = plan(&root);
+    assert!(text.contains("\"util-value\""), "{text}");
+    assert!(!text.contains("\"app-value\"") && !text.contains("\"util-other\""), "{text}");
 }

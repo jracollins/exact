@@ -229,7 +229,9 @@ fn fn_dag_expansion_is_bounded_and_refused_promptly() {
             "fn f{i}(x: number): number = (x > 0 ? f{p}(x) : 0) + (x > 0 ? f{p}(x) : 0) + (x > 0 ? f{p}(x) : 0)\n"
         ));
     }
-    let tail = "component App\n  view\n    text `${f20(0)}`\n";
+    // The argument is a state: a call with a literal one is folded to its value where the
+    // evaluator finishes it, and is no expansion.
+    let tail = "component App\n  state n = 0\n  view\n    text `${f20(n)}`\n";
     for src in [format!("{distinct}{tail}"), format!("{conditional}{tail}")] {
         let started = std::time::Instant::now();
         let e = contract::compile(&src).unwrap_err();
