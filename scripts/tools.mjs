@@ -500,6 +500,18 @@ export async function keep(triple = hostTriple(), { root = ROOT, env = process.e
   return { dir: entry, manifest };
 }
 
+/** Setup's last step (D5): the compilers every check, build and dev loop runs, optimised and kept for this checkout.
+ * Returns one line saying what it found or did. A checkout with edited compiler inputs keeps none (`keep` takes
+ * committed sources only) and goes on running its own debug build; `check` only reports. */
+export async function keepForSetup({ check = false, env = process.env, keeper = keep } = {}) {
+  if (rustMissing(env)) return null;
+  if (['contract', 'exact-web-js'].every(name => fromSet(name, 'built', env, { requireVerifiedBuild: true })))
+    return 'ok      Tool set: optimised compilers kept for this checkout';
+  if (check) return 'note    Tool set: no optimised compilers kept for this checkout, so commands run its debug build; exact setup keeps them';
+  try { await keeper(hostTriple(), { env }); return 'ok      Tool set: optimised compilers kept for this checkout'; }
+  catch (error) { return `note    Tool set: none kept (${error.message}); commands run this checkout's debug compilers`; }
+}
+
 /** Authenticate before using any path or input named by a remote manifest (LLP 1174 D4.2). */
 export function readToolManifest(bytes, id, triple, publicKey) {
   if (sha(bytes) !== id) throw new Error('tool manifest digest differs from its lookup');

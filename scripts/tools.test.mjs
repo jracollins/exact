@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { digest, lockClosure, workspaceManifest } from './kept.mjs';
 import { depInfoOf } from './cargo-dep-info.mjs';
 import { cargoOnPath } from './cargo-check.mjs';
-import { ROOT, RustMissing, WEB_CRATES, builtContract, compilerFrom, fetchToolSet, freshCompiler, fromSet, fromSets, hostTriple, keep, publishToolSet, publishWatchedTip, readToolManifest, rustMissing } from './tools.mjs';
+import { ROOT, RustMissing, WEB_CRATES, builtContract, compilerFrom, fetchToolSet, freshCompiler, fromSet, fromSets, hostTriple, keep, keepForSetup, publishToolSet, publishWatchedTip, readToolManifest, rustMissing } from './tools.mjs';
 import { DirectoryOrigin, HttpsOrigin, blobPath } from './origin.mjs';
 import { offlineMiss } from './filesystem.mjs';
 import { EXE } from './paths.mjs';
@@ -766,4 +766,27 @@ test('an offline Cargo miss names this checkout\'s setup, and another failure ga
     `\n\`bun ${resolve(ROOT, 'scripts/exact.mjs')} setup\` fetches the crates this checkout locks`);
   assert.equal(offlineMiss('error: could not compile `exact-web-js`'), '');
   assert.equal(offlineMiss(undefined), '');
+});
+
+test('setup keeps a tool set where none matches, reports under --check, and needs Rust', async () => {
+  let built = 0;
+  const keeper = async () => { built++; };
+  const bare = machine([], { rust: true }), kept = machine([{ source: 'built', inputs: ours }], { rust: true, crates: ['contract', 'exact-web-js'] });
+  const unverified = machine([{ source: 'built', inputs: ours, verifiedBuild: false }], { rust: true, crates: ['contract', 'exact-web-js'] });
+  const rustless = machine([], { rust: false });
+  try {
+    assert.match(await keepForSetup({ check: true, env: bare.env, keeper }), /^note    Tool set: no optimised compilers kept/);
+    assert.equal(built, 0);
+    assert.match(await keepForSetup({ env: bare.env, keeper }), /^ok      Tool set/);
+    assert.equal(built, 1);
+    // A set `keep` verified for these sources is not built again; one it did not verify is.
+    assert.match(await keepForSetup({ env: kept.env, keeper }), /^ok      Tool set/);
+    assert.equal(built, 1);
+    await keepForSetup({ env: unverified.env, keeper });
+    assert.equal(built, 2);
+    // A checkout with edited compiler inputs is refused by `keep`: setup says so and goes on.
+    assert.match(await keepForSetup({ env: bare.env, keeper: async () => { throw new Error('tools keep keeps committed sources only: x was dirty before the build'); } }),
+      /^note    Tool set: none kept \(tools keep keeps committed sources only: x was dirty before the build\); commands run this checkout's debug compilers$/);
+    assert.equal(await keepForSetup({ env: rustless.env, keeper }), null);
+  } finally { for (const m of [bare, kept, unverified, rustless]) m.done(); }
 });
