@@ -43,6 +43,29 @@ const PURE: &[Stdlib] = &[
     Stdlib::Flat,
 ];
 
+/// [`PURE`] calls whose result is a number, a bool or a string, never an option.
+const SCALAR: &[Stdlib] = &[
+    Stdlib::Length,
+    Stdlib::IsEmpty,
+    Stdlib::Floor,
+    Stdlib::Ceil,
+    Stdlib::Round,
+    Stdlib::Max,
+    Stdlib::Min,
+    Stdlib::Includes,
+    Stdlib::Trim,
+    Stdlib::Join,
+    Stdlib::StartsWith,
+    Stdlib::EndsWith,
+    Stdlib::Slice,
+    Stdlib::ReplaceAll,
+    Stdlib::ToLowerCase,
+    Stdlib::ToUpperCase,
+    Stdlib::Concat,
+    Stdlib::IndexOf,
+    Stdlib::Sum,
+];
+
 /// Emit the value of `fn` call `e` (`name(args)`) when its arguments are
 /// literal and everything it reaches is pure, returning its type.
 pub(crate) fn fold(
@@ -76,6 +99,92 @@ pub(crate) fn fold(
         _ => return None,
     }
     Some(ty)
+}
+
+/// Emit the value of `e` when it has no names in it and is more than a
+/// literal: once a component's literal props are expanded, `"symbol:icon." +
+/// name` is `"symbol:icon." + "layers"`, and `t == "inbox"` is a `bool`.
+/// Anything the evaluator does not finish, including a trap, compiles as
+/// before, so it fails at run time as it did.
+pub(crate) fn fold_literal(l: &mut Lowerer<'_>, asm: &mut Asm, e: &Expr) -> Option<Ty> {
+    match folded(l, e)? {
+        Value::Number(n) => {
+            asm.number(n);
+            Some(Ty::Number)
+        }
+        Value::Bool(b) => {
+            asm.bool(b);
+            Some(Ty::Bool)
+        }
+        v => {
+            let id = l.b.str(v.as_str()?);
+            asm.str(id);
+            Some(Ty::String)
+        }
+    }
+}
+
+/// The text [`fold_literal`] would write for `e`, when it folds to one: an
+/// image source `"symbol:icon." + "layers"` is then read as the literal
+/// `"symbol:icon.layers"` is (`symbols::roles`), its icon's source form.
+fn literal_text(l: &Lowerer<'_>, e: &Expr) -> Option<String> {
+    match folded(l, e)? {
+        Value::Number(_) | Value::Bool(_) => None,
+        v => v.as_str().map(str::to_string),
+    }
+}
+
+/// An image source's role (`symbols::roles`), reading a source that folds to
+/// a literal (an inlined prop's `"symbol:icon." + name`) as that literal where
+/// it names an icon or a role, as `roles` reads a template of literals. One
+/// that names none (an arm never shown, with `name=""`) stays computed: it is
+/// not checked as an authored literal would be, and draws nothing.
+pub(crate) fn source_role(l: &Lowerer<'_>, e: &Expr) -> Option<Expr> {
+    let text = literal_text(l, e).map(|s| Expr::Str(s, e.span()));
+    crate::symbols::roles(text.as_ref().unwrap_or(e))
+}
+
+/// The value of `e` when it has no names in it and is more than a literal,
+/// of a form whose value is never an option, so the value's kind is the type.
+fn folded(l: &Lowerer<'_>, e: &Expr) -> Option<Value> {
+    let folds = match e {
+        Expr::Binary(..) | Expr::Unary(..) | Expr::Template(..) => true,
+        Expr::Member(_, field, _) => field == "length",
+        Expr::Call(name, ..) => {
+            !l.fns.contains_key(name.as_str())
+                && Stdlib::from_name(name).is_some_and(|f| SCALAR.contains(&f))
+        }
+        _ => false,
+    };
+    if !folds || !literal(l, e) || writes_a_number(e) {
+        return None;
+    }
+    let scope = Scope::default();
+    l.constants(&scope).value(e).ok()
+}
+
+/// Whether `e` turns a number into text, which each host writes itself:
+/// a template's or a concatenation's number, or `toString`.
+fn writes_a_number(e: &Expr) -> bool {
+    match e {
+        Expr::Template(parts, _) => parts.iter().any(|p| match p {
+            TemplatePart::Text(_) => false,
+            TemplatePart::Expr(x) => !matches!(x, Expr::Str(..)) || writes_a_number(x),
+        }),
+        Expr::Binary(_, a, b, _) => {
+            matches!(**a, Expr::Number(..))
+                || matches!(**b, Expr::Number(..))
+                || writes_a_number(a)
+                || writes_a_number(b)
+        }
+        Expr::Call(name, args, _) => name == "toString" || args.iter().any(writes_a_number),
+        Expr::Some(x, _) | Expr::Unary(_, x, _) | Expr::Typed(x, _, _) | Expr::Member(x, _, _) => {
+            writes_a_number(x)
+        }
+        Expr::Ternary(c, a, b, _) => writes_a_number(c) || writes_a_number(a) || writes_a_number(b),
+        Expr::List(items, _) => items.iter().any(writes_a_number),
+        _ => false,
+    }
 }
 
 /// An expression with no names in it, calling only what [`pure`] allows: a

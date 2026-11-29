@@ -1424,7 +1424,7 @@ impl<'a> Lowerer<'a> {
                     prop,
                     exact_kernel::PropId::ImageSource | exact_kernel::PropId::TipImage
                 )
-                .then(|| symbols::roles(&a.value))
+                .then(|| fn_fold::source_role(self, &a.value))
                 .flatten()
                 {
                     glass = role;
