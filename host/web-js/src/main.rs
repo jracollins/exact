@@ -58,6 +58,8 @@ mod presence_tests;
 #[cfg(test)]
 mod reader_tests;
 mod reads;
+#[cfg(test)]
+mod size_tests;
 mod sized;
 mod style;
 mod svg_lengths;
