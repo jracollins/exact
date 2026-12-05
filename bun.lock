@@ -158,6 +158,10 @@
       "name": "@exact/device",
       "version": "1.0.0",
     },
+    "packages/device-key": {
+      "name": "@exact/device-key",
+      "version": "1.0.0",
+    },
     "packages/dock": {
       "name": "@exact/dock",
       "version": "1.0.0",
@@ -400,6 +404,8 @@
     "@exact/convex": ["@exact/convex@workspace:packages/convex"],
 
     "@exact/device": ["@exact/device@workspace:packages/device"],
+
+    "@exact/device-key": ["@exact/device-key@workspace:packages/device-key"],
 
     "@exact/dock": ["@exact/dock@workspace:packages/dock"],
 

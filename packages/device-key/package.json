@@ -1,0 +1,10 @@
+{
+  "name": "@exact/device-key",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A P-256 signing key that cannot leave the device (the Secure Enclave on Apple), for proof of possession (RFC 9449 DPoP): its public JWK, and raw ES256 signatures.",
+  "exports": {
+    ".": "./exact.json",
+    "./apple": "./apple/exact.json"
+  }
+}
