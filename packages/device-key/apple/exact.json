@@ -1,0 +1,21 @@
+{
+  "kind": "implementation",
+  "implements": "@exact/device-key@^1.0",
+  "platform": "apple",
+  "targets": [
+    "ios",
+    "macos"
+  ],
+  "shapes": {},
+  "options": {},
+  "names": [],
+  "views": [],
+  "hatches": [],
+  "sources": {
+    "swift": [
+      "DeviceKey.swift"
+    ]
+  },
+  "artifacts": [],
+  "class": "DeviceKeyModule"
+}

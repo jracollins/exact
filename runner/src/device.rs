@@ -629,6 +629,18 @@ pub const DEVICES: &[Device] = &[
         macos_profile: &["com.apple.developer.devicecheck.appattest-environment"],
         ..ROW
     },
+    // `@exact/device-key`: a P-256 signing key that cannot leave the device,
+    // made in the Secure Enclave and kept in the app's own data-protection
+    // Keychain item (this device only, never synced). Nothing is shown or
+    // asked, and no entitlement beyond the signature's own is needed, so the
+    // line names no purpose. iOS and macOS only: tvOS has no package for it.
+    Device {
+        name: "key",
+        sandbox: Some(sandbox::NONE),
+        purpose: false,
+        tvos: false,
+        ..ROW
+    },
     // The stores' age signal (D10): the platform's sheet says what it asks,
     // and neither platform has a usage string. Not on tvOS.
     Device {
@@ -1318,6 +1330,18 @@ mod tests {
         assert_eq!(all[0].device.macos, ["NSScreenCaptureUsageDescription"]);
         assert!(all[0].device.web.is_none() && all[0].device.ios.is_empty());
         assert!(device_grants("device.screen-recording").is_err());
+    }
+
+    #[test]
+    fn the_device_key_line_names_no_purpose_and_asks_nothing() {
+        // `@exact/device-key`: nothing is shown or asked, no usage key or
+        // entitlement, no web policy feature, and not on tvOS
+        let all = device_grants("device.key").unwrap();
+        let row = all[0].device;
+        assert!(!row.purpose && !row.tvos);
+        assert!(row.ios.is_empty() && row.macos.is_empty() && row.web.is_none());
+        assert!(row.ios_entitlements.is_empty() && row.macos_profile.is_empty());
+        assert!(device_grants("device.key purpose.proof").is_err());
     }
 
     #[test]

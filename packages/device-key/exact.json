@@ -1,0 +1,73 @@
+{
+  "kind": "interface",
+  "name": "@exact/device-key",
+  "version": "1.0.0",
+  "grants": [
+    "device.key"
+  ],
+  "substitute": "implementation",
+  "shapes": {
+    "DeviceKey": {
+      "kty": "string",
+      "crv": "string",
+      "x": "string",
+      "y": "string",
+      "enclave": "bool",
+      "now": "number"
+    },
+    "DeviceSignature": {
+      "signature": "string"
+    }
+  },
+  "names": [
+    {
+      "send": "deviceKey",
+      "contract": false,
+      "options": {
+        "account": "option<string>"
+      },
+      "answers": "DeviceKey",
+      "substitute": {
+        "unsupported": [
+          "web",
+          "linux",
+          "windows",
+          "android"
+        ]
+      }
+    },
+    {
+      "send": "deviceSign",
+      "contract": false,
+      "options": {
+        "account": "option<string>",
+        "data": "string"
+      },
+      "answers": "DeviceSignature",
+      "substitute": {
+        "unsupported": [
+          "web",
+          "linux",
+          "windows",
+          "android"
+        ]
+      }
+    },
+    {
+      "send": "forgetDeviceKey",
+      "contract": false,
+      "options": {
+        "account": "option<string>"
+      },
+      "answers": "unit",
+      "substitute": {
+        "unsupported": [
+          "web",
+          "linux",
+          "windows",
+          "android"
+        ]
+      }
+    }
+  ]
+}
